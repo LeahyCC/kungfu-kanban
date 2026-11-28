@@ -5,6 +5,16 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.30.0] - 2026-11-27
+
+### Changed
+- New mascot. A samurai replaces the cardboard robot: the helmet is the app logo, tab icon and home-screen icon, and the armored bust stands on the home page and the share image. Site copy that described the robot is rewritten to match.
+- The frame behind the Sensei's icon is a plain tile. It used to be drawn as corrugated cardboard and duct tape.
+- The app shell version is bumped, so an installed board picks up the new icons.
+
+### Fixed
+- Site: icon, logo and share image links carry `?v=2`. Browsers keep the site's icons for up to a year, so returning visitors would have kept the old art.
+
 ## [1.29.1] - 2026-11-27
 
 ### Fixed

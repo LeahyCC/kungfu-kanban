@@ -602,17 +602,13 @@ input.tiny { width: 60px; }
   padding: 16px 0;
 }
 
-/* the robot's habitat: corrugation + duct tape, only behind the mascot */
-.crate {
+/* the plain tile the Sensei's helmet sits on */
+.sensei-icon {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 10px 12px;
-  background:
-    linear-gradient(rgba(148, 152, 158, 0.35), rgba(148, 152, 158, 0.35)) top / 100% 5px no-repeat,
-    linear-gradient(rgba(148, 152, 158, 0.35), rgba(148, 152, 158, 0.35)) bottom / 100% 5px no-repeat,
-    repeating-linear-gradient(90deg, rgba(201, 168, 118, 0.12) 0 3px, rgba(190, 156, 105, 0.12) 3px 6px);
   border: 1px solid var(--rule);
   border-radius: 4px;
 }

@@ -22,7 +22,7 @@ the token once — it's stored as a cookie for a year. Scripts/API calls can sen
 
 **Install it as an app**: the board is a PWA. On iPhone, open the tailnet URL in
 Safari → Share → **Add to Home Screen** — you get a standalone full-screen app
-with the robot icon and night-dojo status bar.
+with the helmet icon and night-dojo status bar.
 
 - Token can also come from the `KFK_TOKEN` env var (overrides the file).
 - Rotate it by regenerating `data/auth-token` (old cookies stop working).

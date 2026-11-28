@@ -37,6 +37,19 @@ test('the www host redirects the home page as well as the other paths', () => {
   assert.ok(wwwSources.includes('/:path*'), `no www rule for the other paths, only: ${wwwSources.join(', ')}`);
 });
 
+test('every local image and icon a page points at exists', () => {
+  // The mascot swap renamed the hero image and added ?v= cache busters. A typo in
+  // either would ship a broken image that no other check looks at.
+  for (const page of PAGES) {
+    const html = fs.readFileSync(path.join(SITE_DIR, page), 'utf8');
+    const refs = [...html.matchAll(/(?:src|href)="(\/[^"#?]*\.(?:png|webp|ico|svg|jpg))(?:\?[^"]*)?"/g)].map((m) => m[1]);
+    assert.ok(refs.length > 0, page + ' points at no images');
+    for (const ref of refs) {
+      assert.ok(fs.existsSync(path.join(SITE_DIR, ref)), page + ' points at ' + ref + ', which does not exist');
+    }
+  }
+});
+
 test('every page in the sitemap exists', () => {
   const xml = fs.readFileSync(path.join(SITE_DIR, 'sitemap.xml'), 'utf8');
   const locs = [...xml.matchAll(/<loc>https:\/\/kungfu-kanban\.com\/([^<]*)<\/loc>/g)].map((m) => m[1]);
