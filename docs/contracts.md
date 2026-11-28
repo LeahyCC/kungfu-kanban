@@ -20,6 +20,7 @@ A version's metadata is
 `{ name, version, sha256, taskId, publishedAt, ext, bytes, compat }`. `sha256` and
 `bytes` describe the stored text. `compat` is `null` on version 1. On later
 versions it is `{ breaking, reason }` (see [When a contract changes](#when-a-contract-changes)).
+A version [marked not breaking by hand](#the-merge-gate) also has `manual: true`.
 `version` starts at 1 and goes up by one each time a name gets new content.
 Publishing the same content as the latest version changes nothing and returns
 that version. `name` must match `^[a-z0-9][a-z0-9._-]{0,63}$` (no `..`, no trailing
@@ -31,11 +32,16 @@ that version. `name` must match `^[a-z0-9][a-z0-9._-]{0,63}$` (no `..`, no trail
 | `GET /api/contracts` | `{ contracts: [...] }`: the latest metadata per name plus `lastBreaking`, no content. `lastBreaking` is the highest version that was breaking, or `0` |
 | `GET /api/contracts/:name` | `{ contract, content, versions }` for the latest version |
 | `GET /api/contracts/:name/:version` | `{ contract, content, versions }` for that version |
+| `PUT /api/contracts/:name/:version/compat` `{ "breaking": false }` | `{ contract }`. Marks a breaking version as not breaking |
+| `DELETE /api/contracts/:name/:version/compat` | `{ contract }`. Removes the mark. With no mark it changes nothing |
+| `POST /api/tasks/:id/rebuild` | Sends the card a follow-up to catch up with the contracts that block its merge ([details](merge-gate.md#3-rebuild)) |
 
 `versions` lists every version of the name, oldest first, as
 `{ version, sha256, publishedAt, compat }`.
 
 Invalid input gets a `400` and an unknown name or version a `404`, both as `{ error }`.
+`PUT .../compat` also answers `400` for version 1 or any other body, and `409` when
+the version is not marked breaking right now.
 Like the rest of `/api`, these routes sit behind the token gate.
 
 ## Publishing from a card
@@ -119,7 +125,8 @@ Each new version is compared with the one before it:
 | Compatible | Things were only added (JSON keys, items at the end of a JSON array, lines of text), or only formatting changed |
 | Breaking | Something old was removed or changed, JSON stopped parsing, or the board cannot tell |
 
-A version after the first with no stored verdict counts as breaking.
+A version after the first with no stored verdict counts as breaking. A person can
+[mark a breaking version as not breaking](#the-merge-gate).
 [Contract compatibility](contract-compat.md) has the full rules.
 
 A card is behind when a contract in its `contractsUsed` has a newer version. The
@@ -156,6 +163,97 @@ records them in `contractsUsed`, which clears the flags. A pinned entry stays on
 its pinned version. Nothing about being behind is saved on the card:
 `lib/stale.js` and its browser copy `public/js/stale.js` work it out each time.
 
+## The merge gate
+
+A card that a contract change broke cannot be merged from the board.
+
+```
+   breaking version published
+               |
+               v
+       card is flagged (red)
+               |
+               v
+        merge is blocked
+               |
+       +-------+--------------------+
+       |                            |
+ rebuild or re-run    mark the version Not breaking
+       |                            |
+       +-------+--------------------+
+               |
+               v
+         merge is open
+```
+
+The gate looks at the contracts in the card's `contractsUsed`. A card with none is
+never blocked. A compatible change never blocks, and neither does a contract the
+card pins in `uses`. If a card used a contract and the contracts index cannot be
+read, it is blocked, because the board cannot check it.
+
+### What is blocked
+
+| Merge path | On a blocked card |
+|---|---|
+| The board's merge button | Refused. The API answers `409` and does not call `gh` |
+| The [Sensei](sensei.md)'s `merge_pr` | Skipped, with the reason as a note |
+| GitHub or `gh` | Not blocked. The board cannot stop it |
+
+Closing a PR is never blocked.
+
+When the [PR watcher](pull-requests.md) finds that a blocked card was merged
+outside the board, it still moves the card to Done and leaves a note on it:
+
+> PR watch: this PR merged outside the board while the card was built against api v1, and v3 breaks it. Check the merged code against the current contract.
+
+It leaves no note when the contracts index cannot be read.
+
+In the drawer, **⇉ Merge PR** is disabled on a blocked card. A red line says why,
+because a phone shows no tooltip on a disabled button:
+
+> Cannot merge: built against api v1, v3 is out and breaks it. Rebuild the card first.
+
+If the contracts index cannot be read, the browser cannot tell ahead of time. The
+button stays on, and clicking it shows:
+
+> Cannot merge: the contracts index could not be read, so this card cannot be checked.
+
+### Three ways out
+
+**1. Rebuild.** A blocked card with a session has a **↻ Rebuild against api v3**
+button. With two or more blocking contracts the label gives the count, such as
+**↻ Rebuild against 2 contracts**. It first asks
+`Rebuild this card against api v3? This starts a run.` The run may wait in the
+queue before it starts.
+
+It resumes the card's session with a follow-up. The message has one paragraph for
+each blocking contract, then one instruction:
+
+> Contract \`api\` moved from v1, which you built against, to v3. The change is breaking: <reason>.
+>
+> The current text of each contract is at the end of this message. Update your work on this branch to match it, run the tests, then commit and push to the same branch and the same PR. Do not open a new PR.
+
+**2. Re-run.** A plain re-run also picks up the current contracts. It clears the
+old transcript and result. A card with no session has no rebuild button, and its
+red line ends with `Re-run the card to rebuild it.` On a card with a session, a
+follow-up you write yourself works too.
+
+**3. Not breaking.** The [compatibility rules](contract-compat.md) are strict, so
+even a reworded sentence counts as breaking. If you have read the change and
+nothing built on the old version needs to change, open the
+[Contracts tab](#the-contracts-tab), pick the version and click **Not breaking**.
+The mark applies to every card, not only the one you were looking at. If more than
+one version after the card's own is breaking, the card stays blocked until each
+one is marked. **Undo** removes the mark and brings back the board's own verdict.
+
+**Check a rebuild before you merge.** The block lifts when the run starts, not
+when it finishes, because `contractsUsed` records what the run was given. A
+rebuild that is still running, fails or changes nothing leaves the card unblocked.
+A rebuild that has not started yet leaves it blocked.
+
+For the exact API, see [Merge gate](merge-gate.md). For what counts as breaking,
+see [Contract compatibility](contract-compat.md).
+
 ## The Contracts tab
 
 **Contracts** sits next to Archive in the header (palette command *Go to Contracts*,
@@ -175,16 +273,31 @@ v2 · compatible
 v1
 ```
 
+A version marked by hand reads `compatible (by hand)`.
+
 A line above the content gives the verdict for the version you picked. It reads
 `Breaking change from v2: <reason>` or `Compatible with v1: <reason>`. Version 1
 has no verdict in the picker and no line. If a read returns no `versions`, the
 picker shows only version numbers, with `(latest)` on the newest.
 
+A button beside that line changes the verdict:
+
+| Button | Shows on | What it does |
+|---|---|---|
+| **Not breaking** | a breaking version | Asks first, then marks the version. Tooltip on v3: `Mark v3 as compatible with v2. Cards held back by it can merge again.` |
+| **Undo** | a version marked by hand | Removes the mark at once. Tooltip on v3: `Go back to the board's own verdict on v3.` |
+
+For `api` v3, **Not breaking** asks
+`Mark api v3 as not breaking? Cards built against an older version stop being flagged and can merge again.`
+A card that another breaking version still breaks stays flagged and blocked. After
+a mark, the line reads `Compatible with v2: marked not breaking by hand`. A
+version the board itself found compatible has no button.
+
 A card that published something carries a badge on its tile for the newest
 version of each contract (`api v2`), and its drawer lists every version it
 published. Publishing sends the server's SSE frame `{ type: 'contracts' }` (also
-sent when a version is posted to `POST /api/contracts`), so an open Contracts tab
-refreshes on its own.
+sent when a version is posted to `POST /api/contracts`, or a mark is added or
+removed), so an open Contracts tab refreshes on its own.
 
 ---
 

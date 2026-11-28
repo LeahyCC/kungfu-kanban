@@ -5,6 +5,16 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.32.0] - 2026-11-28
+
+### Added
+- Merge gate: the board's merge button and the Sensei no longer merge a card built against a contract that has since had a breaking change. A merge made on GitHub still goes through, and the PR watcher leaves a note on the card (#190).
+- On a blocked card the drawer disables the merge button and says why. A card with a session also gets a rebuild button. It uses the new `POST /api/tasks/:id/rebuild` route, which resumes the session and asks the agent to catch up (#190, #192).
+- You can mark a breaking contract version as not breaking on the Contracts tab, and undo it (#191).
+
+### Fixed
+- A merge made with the board's merge button or by the Sensei now resolves the card's open errors and, with cleanup on, removes its worktree and branches. Before, neither happened (#189).
+
 ## [1.31.0] - 2026-11-27
 
 ### Added

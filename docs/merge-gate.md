@@ -95,7 +95,9 @@ The browser cannot predict the unreadable index case. Always handle the `409`.
 - A rebuild, any other follow-up, or a re-run. Each one rewrites `contractsUsed`.
 - The newer version no longer counting as breaking for the card. Adding a pin to
   `uses` does this at once. The check looks only for a pin on that name, not
-  which version is pinned.
+  which version is pinned. [Marking a version not
+  breaking](contract-compat.md#5-marking-a-version-not-breaking) does it too,
+  once every breaking version after the card's own is marked.
 
 **The block lifts when the run starts, not when it finishes.** `contractsUsed`
 records what the run was given, not what the agent did with it. A rebuild that
