@@ -55,8 +55,11 @@ worktree run in your own checkout and are never reaped.
 Every N minutes (⚙ Settings, default 10, 0 = off) the board checks each Review
 card's PR via `gh`:
 
-- **Merged** → the card moves to Done ("PR merged") and you get a notification.
-  With cleanup on (default, ⚙ Settings), the board then kills processes still
+- **Merged** → the card moves to Done ("PR merged"), its open errors are
+  resolved and you get a notification. A merge made with the board's merge button
+  or by the Sensei does the same at once, without waiting for the next check.
+  With cleanup on (default, ⚙ Settings), after either way of merging the board
+  kills processes still
   running inside the card's worktree, removes the worktree, and deletes the local
   and remote branch. It checks the branch tip landed on the base first; for a
   squash or rebase merge it trusts GitHub's MERGED state but keeps the local
