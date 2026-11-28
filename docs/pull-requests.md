@@ -59,11 +59,10 @@ card's PR via `gh`:
   resolved and you get a notification. A merge made with the board's merge button
   or by the Sensei does the same at once, without waiting for the next check.
   With cleanup on (default, ⚙ Settings), after either way of merging the board
-  kills processes still
-  running inside the card's worktree, removes the worktree, and deletes the local
-  and remote branch. It checks the branch tip landed on the base first; for a
-  squash or rebase merge it trusts GitHub's MERGED state but keeps the local
-  branch. The `worktree-kanban-<id>` branch the worktree started on goes too,
+  kills processes still running inside the card's worktree, removes the worktree,
+  and deletes the local and remote branch. It checks the branch tip landed on the
+  base first; for a squash or rebase merge it trusts GitHub's MERGED state but
+  keeps the local branch. The `worktree-kanban-<id>` branch the worktree started on goes too,
   when it has no commits beyond the base. If the folder survives the removal
   (Windows, with `node_modules` or `.next` briefly locked) and git no longer owns
   it, the board deletes it. Any cleanup failure is logged on the card and in the
@@ -84,6 +83,11 @@ card's PR via `gh`:
 The two auto-fixes are separate switches in ⚙ Settings → System: pushing a merge
 commit to your branch and sending an agent at your CI are different amounts of
 trust, so you can keep either one without the other.
+
+**A stale contract can block the merge button.** If a contract the card was built
+against has since had a breaking change, the board's merge button and the Sensei
+will not merge the PR. A merge made on GitHub still goes through, and the watcher
+leaves a note on the card. See [The merge gate](contracts.md#the-merge-gate).
 
 Keep local `main` pushed: agent worktrees branch from the default branch, so an
 unpushed main is how you get avoidable conflicts in the first place.

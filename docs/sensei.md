@@ -47,6 +47,12 @@ rejected cards re-run with the manager's feedback appended to the prompt), and a
 **permission ceiling** (default `acceptEdits`) the manager can't assign beyond.
 Guardrail-blocked actions become suggestions instead of executing.
 
+**Stale contracts.** `merge_pr` skips a card that is stale against a breaking
+contract change, at every autonomy level, including a suggestion you approve. The
+action's note gives the reason and ends with `Not merging.` The Sensei's board
+snapshot lists the blocking contracts on such a card as `staleContracts`. See
+[The merge gate](contracts.md#the-merge-gate).
+
 **Suggestions clean themselves up.** A suggestion disappears as soon as approving
 it would do nothing: its card moved on, an `update_task` / `retarget_pr` card is
 done (or the PR merged or closed), or the error a `resolve_error` names is
