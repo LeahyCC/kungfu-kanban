@@ -721,9 +721,11 @@ button.primary:not(:disabled):active { transform: none; box-shadow: none; }
 .contract-detail { margin-top: 16px; }
 .c-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 8px; }
 .c-detail-name { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.c-pick { color: var(--ink-600); font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+/* the direction undoes style.css's stacked `label` default */
+.c-pick { color: var(--ink-600); font-size: 12px; display: inline-flex; flex-direction: row; gap: 6px; align-items: baseline; }
 .c-pick select { width: auto; }
 .c-detail-meta { color: var(--ink-400); font-size: 12px; }
+.c-verdict { margin: 0 0 8px; font-size: 12px; color: var(--ink-600); overflow-wrap: anywhere; }
 .c-content {
   margin: 0;
   padding: 12px 14px;
