@@ -127,7 +127,9 @@ card's drawer; a card that has since been removed shows "(card removed)", and a
 contract posted straight to the API shows "API") and when it was published.
 Click a row to read the latest content in a read-only block, and use the version
 picker to read an older one. Content is always shown as plain text, never parsed
-as HTML or markdown.
+as HTML or markdown. When a read returns `versions`, the picker marks each version
+after the first as `breaking` or `compatible`, and a line above the content gives
+that verdict and its reason. Without `versions`, the picker shows plain numbers.
 
 A card that published something carries a badge on its tile for the newest
 version of each contract (`api v2`), and its drawer lists every version it
