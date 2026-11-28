@@ -284,11 +284,11 @@ A button beside that line changes the verdict:
 
 | Button | Shows on | What it does |
 |---|---|---|
-| **Not breaking** | a breaking version | Asks first, then marks the version. Tooltip on v3: `Mark v3 as compatible with v2. Cards held back by it can merge again.` |
+| **Not breaking** | a breaking version | Asks first, then marks the version. Tooltip on v3: `Mark v3 as compatible with v2. Cards held back only by v3 can merge again.` |
 | **Undo** | a version marked by hand | Removes the mark at once. Tooltip on v3: `Go back to the board's own verdict on v3.` |
 
 For `api` v3, **Not breaking** asks
-`Mark api v3 as not breaking? Cards built against an older version stop being flagged and can merge again.`
+`Mark api v3 as not breaking? Cards flagged only because of v3 stop being flagged and can merge again.`
 A card that another breaking version still breaks stays flagged and blocked. After
 a mark, the line reads `Compatible with v2: marked not breaking by hand`. A
 version the board itself found compatible has no button.

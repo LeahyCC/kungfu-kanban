@@ -174,10 +174,11 @@ test('Sensei merge_pr on a blocked card says why and never merges', async () => 
   }
 });
 
-test('the Sensei snapshot carries staleContracts only on a blocked card', async () => {
-  publishBreaking('snapshot');
+// One Sensei invoke with the CLI faked, returning the board rows from its prompt.
+async function snapshotRows(cards) {
   const realSpawn = cp.spawn;
   let prompt = '';
+  let cli;
   cp.spawn = () => {
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
@@ -185,26 +186,83 @@ test('the Sensei snapshot carries staleContracts only on a blocked card', async 
     child.stdin = { on() {}, end(text) { prompt = text; } };
     child.kill = () => {};
     child.unref = () => {};
+    cli = child;
     return child;
   };
   store.state.settings.manager = { enabled: true };
   store.state.tasks.length = 0;
-  store.state.tasks.push(
-    { id: 'behind', title: 'Behind', status: 'backlog', contractsUsed: used(['snapshot', 1]) },
-    { id: 'current', title: 'Current', status: 'backlog', contractsUsed: used(['snapshot', 2]) },
-  );
+  store.state.tasks.push(...cards);
   try {
     await manager.invoke('test');
     // Pretty-printed, so the first "]" at the start of a line closes the rows.
     const from = prompt.indexOf('[', prompt.indexOf('Board snapshot (JSON):'));
-    const rows = JSON.parse(prompt.slice(from, prompt.indexOf('\n]', from) + 2));
-    assert.deepEqual(rows[0].staleContracts, [entry('snapshot', 1, 2)]);
-    assert.equal('staleContracts' in rows[1], false);
+    return JSON.parse(prompt.slice(from, prompt.indexOf('\n]', from) + 2));
   } finally {
     manager.stopCurrent();
+    // Without a close the Sensei stays busy and the next invoke builds no prompt.
+    if (cli) cli.emit('close', 0);
     cp.spawn = realSpawn;
     store.state.tasks.length = 0;
   }
+}
+
+const boardCard = (id, contractsUsed) => ({ id, title: id, status: 'backlog', contractsUsed });
+
+test('the Sensei snapshot carries staleContracts only on a blocked card', async () => {
+  publishBreaking('snapshot');
+  const rows = await snapshotRows([
+    boardCard('behind', used(['snapshot', 1])),
+    boardCard('current', used(['snapshot', 2])),
+  ]);
+  assert.deepEqual(rows[0].staleContracts, [entry('snapshot', 1, 2)]);
+  assert.equal('staleContracts' in rows[1], false);
+});
+
+// Counts every contracts.list() in one invoke. The snapshot also reads the index
+// once for `uses` (deps.latestVersions), so that one is part of each total.
+async function countedSnapshot(cards) {
+  const real = contracts.list;
+  let reads = 0;
+  contracts.list = () => { reads += 1; return real(); };
+  try {
+    return { rows: await snapshotRows(cards), reads };
+  } finally {
+    contracts.list = real;
+  }
+}
+
+test('the Sensei snapshot reads the contracts index once however many cards used one', async () => {
+  publishBreaking('shared');
+  const USES_READS = 1;
+
+  const none = await countedSnapshot([boardCard('a', undefined), boardCard('b', [])]);
+  assert.equal(none.reads - USES_READS, 0);
+
+  const three = await countedSnapshot([
+    boardCard('one', used(['shared', 1])),
+    boardCard('two', used(['shared', 2])),
+    boardCard('three', used(['shared', 1])),
+  ]);
+  assert.equal(three.reads - USES_READS, 1);
+  assert.deepEqual(
+    three.rows.map((r) => r.staleContracts),
+    [[entry('shared', 1, 2)], undefined, [entry('shared', 1, 2)]],
+  );
+});
+
+test('the Sensei snapshot still builds when the contracts index is unreadable', async () => {
+  await withCorruptIndex(async () => {
+    const rows = await snapshotRows([boardCard('lost', used(['shared', 1]))]);
+    assert.equal(rows.length, 1);
+    assert.equal('staleContracts' in rows[0], false);
+  });
+});
+
+test('mergeCheck uses a list it is handed and does not read the index', async () => {
+  const card = { contractsUsed: used(['api', 1]) };
+  await withCorruptIndex(() => {
+    assert.deepEqual(stale.mergeCheck(card, [listed('api', 3, 3)]).stale, [entry('api', 1, 3)]);
+  });
 });
 
 // --- PR watcher -------------------------------------------------------------
