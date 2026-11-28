@@ -18,6 +18,7 @@ const { setStatus } = require('./lib/transitions');
 const errlog = require('./lib/errlog');
 const bus = require('./lib/bus');
 const prflow = require('./lib/prflow');
+const stale = require('./lib/stale');
 const singleton = require('./lib/singleton');
 const ptylib = require('./lib/pty');
 
@@ -733,6 +734,8 @@ app.post('/api/tasks/:id/pr', (req, res) => {
   const action = (req.body || {}).action;
   if (!['merge', 'close'].includes(action)) return res.status(400).json({ error: 'action must be merge|close' });
   if (action === 'merge') {
+    const gate = stale.mergeCheck(task);
+    if (gate.blocked) return res.status(409).json({ error: gate.reason, code: 'stale-contract', stale: gate.stale });
     return prflow.mergePr(task).then((result) => {
       if (!result.ok) return res.status(500).json({ error: result.error });
       res.json({ ok: true });
@@ -1005,6 +1008,22 @@ app.post('/api/tasks/:id/followup', (req, res) => {
   const out = runner.followUp(req.params.id, msg, { queue: true });
   if (out.error) return res.status(out.error === 'not found' ? 404 : 409).json(out);
   res.json(out);
+});
+
+// Follow-up that tells a card to catch up with the breaking contract changes
+// that block its merge. Starting it records the new versions, which lifts the block.
+app.post('/api/tasks/:id/rebuild', (req, res) => {
+  const task = getTask(req.params.id);
+  if (!task) return res.status(404).json({ error: 'not found' });
+  const behind = stale.mergeCheck(task).stale;
+  if (!behind.length) {
+    return res.status(409).json({ error: 'Nothing to rebuild: this card is not behind a breaking contract change.' });
+  }
+  // Built before followUp: a direct start rewrites contractsUsed under us.
+  const rebuilt = behind.map((e) => ({ name: e.name, from: e.builtVersion, to: e.latestVersion }));
+  const out = runner.followUp(task.id, stale.rebuildMessage(behind), { queue: true });
+  if (out.error) return res.status(out.error === 'not found' ? 404 : 409).json(out);
+  res.json({ ...out, rebuilt });
 });
 
 // Drop the follow-ups queued for a running card's next turn.
