@@ -17,14 +17,14 @@ import { state, RUNNING_LIKE, COLUMNS, CTX_WINDOW } from './state.js';
 import { $, esc, relTime, fmtTok, fmtClock, nearBottom } from './util.js';
 import { api, confirmDlg, alertDlg, withBusy, toast } from './api.js';
 import { depsUnmet, isPrUnshipped, usesUnmet, useLabel } from './deps.js';
-import { staleEntries, staleTitle } from './stale.js';
+import { staleEntries, staleTitle, mergeBlock, blockReason } from './stale.js';
 import { mdToHtml } from './markdown.js';
 import { loadTasks, applyOptimistic, rollbackOptimistic, mergeTaskResponse } from './board.js';
 import { openModal } from './modals.js';
 import { openCardTerminal, closeCardTerminal } from './term.js';
 
 let drawerReturnFocus = null;
-let lastDrawerActionsStatus = null; // rebuild only when status changes — a rebuild between mousedown/mouseup eats the click
+let lastDrawerActionsKey = null; // rebuild only when status or the merge block changes — a rebuild between mousedown/mouseup eats the click
 let lastMetaKey = null; // renderDrawerMeta change gate (reset on every open)
 
 // ---------- transcript: cap + rAF-batched appends ----------
@@ -166,7 +166,7 @@ export async function openDrawer(id) {
   paintDrawerHead(t);
   lastMetaKey = null;
   renderDrawerMeta(t);
-  lastDrawerActionsStatus = null; // force rebuild — opening a card is not a status change
+  lastDrawerActionsKey = null; // force rebuild — opening a card is not a status change
   renderDrawerActions(t);
 
   closeCardTerminal(); // opening a card must not show the last card's shell
@@ -203,7 +203,7 @@ export async function openDrawer(id) {
     paintDrawerHead(full.title ? { ...t, ...full } : t);
     lastMetaKey = null;
     renderDrawerMeta(task);
-    lastDrawerActionsStatus = null;
+    lastDrawerActionsKey = null;
     renderDrawerActions(task);
     // adopt the full prompt only while the user hasn't started editing
     if ($('#promptSaveBtn').classList.contains('hidden')) pe.value = full.prompt || '';
@@ -466,15 +466,39 @@ async function moveDrawerCard(t, to) {
     return false;
   }
   t.status = to;
-  lastDrawerActionsStatus = null;
+  lastDrawerActionsKey = null;
   renderDrawerActions(t);
   mergeTaskResponse(r);
   return true;
 }
 
+// A card built against a contract that has since broken cannot merge from the
+// board. The reason is on screen too: a disabled button shows no tooltip on a
+// phone. Rebuilding resumes the session, so a card without one has to re-run.
+function drawMergeBlock(t, blocking, merge, mk, box) {
+  const reason = blockReason(blocking);
+  merge.disabled = true;
+  merge.title = reason;
+  const against = blocking.length > 1 ? `${blocking.length} contracts` : `${blocking[0].name} v${blocking[0].latestVersion}`;
+  if (t.sessionId) {
+    mk(`↻ Rebuild against ${against}`, '', 'Send a follow-up so the agent updates this card to the current contract', async () => {
+      if (!(await confirmDlg(`Rebuild this card against ${against}? This starts a run.`, { confirmLabel: '↻ Rebuild' }))) return;
+      const r = await api(`/api/tasks/${t.id}/rebuild`, { method: 'POST', quiet: true });
+      if (r.error) await alertDlg(r.error);
+    });
+  }
+  const why = span('badge err', t.sessionId ? reason : `${reason} Re-run the card to rebuild it.`);
+  why.id = 'mergeBlockReason';
+  merge.setAttribute('aria-describedby', why.id);
+  box.appendChild(why);
+}
+
 export function renderDrawerActions(t) {
-  if (t.status === lastDrawerActionsStatus) return; // e.g. Stop mid-click would eat the click
-  lastDrawerActionsStatus = t.status;
+  const canMerge = !RUNNING_LIKE[t.status] && !!t.prUrl && t.status !== 'done';
+  const blocking = canMerge ? mergeBlock(t, state.contracts) : [];
+  const key = JSON.stringify([t.status, blocking]);
+  if (key === lastDrawerActionsKey) return; // e.g. Stop mid-click would eat the click
+  lastDrawerActionsKey = key;
   const box = $('#drawerActions');
   box.innerHTML = '';
   const mk = (label, cls, title, fn) => {
@@ -484,6 +508,7 @@ export function renderDrawerActions(t) {
     if (title) b.title = title;
     b.addEventListener('click', () => withBusy(b, fn));
     box.appendChild(b);
+    return b;
   };
   // Every status gets a shell: on a running card to watch what it's doing, on a
   // finished one to check the diff or re-run the tests where the agent worked.
@@ -503,12 +528,15 @@ export function renderDrawerActions(t) {
       await api(`/api/tasks/${t.id}`, { method: 'PATCH', body: { status: 'done' } });
       closeDrawer(true);
     });
-    if (t.prUrl && t.status !== 'done') {
-      mk('⇉ Merge PR', '', 'Merge the pull request on GitHub (merge commit) and stamp the card Done', async () => {
+    if (canMerge) {
+      const merge = mk('⇉ Merge PR', '', 'Merge the pull request on GitHub (merge commit) and stamp the card Done', async () => {
         if (!(await confirmDlg(`Merge this PR?\n${t.prUrl}`, { confirmLabel: '⇉ Merge' }))) return;
         const r = await api(`/api/tasks/${t.id}/pr`, { method: 'POST', body: { action: 'merge' }, quiet: true });
-        if (r.error) await alertDlg(`Merge failed: ${r.error}\n\nThe PR is untouched — resolve it on GitHub or retry.`);
+        // The contract list here can be a moment old. Retrying cannot lift that block.
+        if (r.code === 'stale-contract') await alertDlg(r.error);
+        else if (r.error) await alertDlg(`Merge failed: ${r.error}\n\nThe PR is untouched — resolve it on GitHub or retry.`);
       });
+      if (blocking.length) drawMergeBlock(t, blocking, merge, mk, box);
       mk('Close PR', 'ghost', 'Close the pull request on GitHub without merging (the branch and work remain)', async () => {
         if (!(await confirmDlg(`Close this PR without merging?\n${t.prUrl}`, { confirmLabel: 'Close PR', danger: true }))) return;
         const r = await api(`/api/tasks/${t.id}/pr`, { method: 'POST', body: { action: 'close' }, quiet: true });
@@ -630,5 +658,5 @@ export function __resetDrawerForTests() {
   pendingEntries = [];
   flushScheduled = false;
   lastMetaKey = null;
-  lastDrawerActionsStatus = null;
+  lastDrawerActionsKey = null;
 }

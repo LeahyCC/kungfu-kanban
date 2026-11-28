@@ -1714,6 +1714,8 @@ a.err-card:hover { text-decoration: underline; }
 .drawer-pick select:disabled { opacity: 0.55; }
 .drawer-actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .drawer-actions button { padding: 6px 14px; font-size: 0.8125rem; }
+/* why the merge is blocked: a whole sentence, so it wraps instead of clipping */
+.drawer-actions .badge.err { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; text-transform: none; }
 
 /* follow-up prompt row under the transcript */
 .follow-row { display: flex; gap: 8px; margin-top: 10px; }
