@@ -15,6 +15,7 @@ import { state, COLUMNS, RUNNING_LIKE, CTX_WINDOW, optimistic, latestPublished }
 import { $, esc, relTime, fmtTok, scheduleLabel } from './util.js';
 import { api, toast, confirmDlg, withBusy } from './api.js';
 import { isPrUnshipped, depPass, useLabel } from './deps.js';
+import { staleEntries, staleTitle } from './stale.js';
 import { openDrawer } from './drawer.js';
 import { openComposer } from './composer.js';
 
@@ -145,14 +146,31 @@ function cardRevKey(t, pass) {
   }
   // A contract appearing changes the badge without touching the card's own v.
   if ((t.uses || []).length) key += '|u:' + pass.unmetUses(t).map(useLabel).join(',');
+  // Same for a newer version of a contract the card was built against.
+  const stale = staleEntries(t, state.contracts);
+  if (stale.length) key += '|s:' + JSON.stringify(stale);
   if (t.status === 'review' || isPrUnshipped(t)) {
     key += '|h:' + pass.held(t.id).map((x) => `${x.id}:${x.v !== undefined ? 'v' + x.v : x.title || ''}`).join(',');
   }
   return key;
 }
 
-// name:version of every contract: a new version can release a `uses:` card.
-const contractsSig = () => state.contracts.map((c) => `${c.name}:${c.version}`).join(',');
+// Per contract: a new version can release a `uses:` card or leave a built one
+// behind, and lastBreaking decides how loudly the tile says so.
+const contractsSig = () => state.contracts.map((c) => `${c.name}:${c.version}:${c.lastBreaking || 0}`).join(',');
+
+// Nothing left to rebuild once the code is in: done, and not waiting on a merge.
+const isShipped = (t) => t.status === 'done' && !isPrUnshipped(t);
+
+function staleBadges(t) {
+  if (isShipped(t)) return [];
+  return staleEntries(t, state.contracts).map((e) => {
+    const text = e.breaking
+      ? `⚠ ${e.name} v${e.builtVersion}, v${e.latestVersion} is out`
+      : `${e.name} v${e.latestVersion} is out`;
+    return `<span class="badge${e.breaking ? ' err' : ''}" title="${esc(staleTitle(e))}">${esc(text)}</span>`;
+  });
+}
 
 // Cheap board-level gate: when every task carries v, the fingerprint is the
 // id:v list instead of a full JSON stringify of the payload.
@@ -462,6 +480,7 @@ function patchCardEl(el, t, pass) {
     const title = `Waits until published: ${unmetUses.map(useLabel).join(' · ')}`;
     meta.push(`<span class="badge dep" title="${esc(title)}">⛓ uses: ${esc(first.slice(0, 24))}${first.length > 24 ? '…' : ''}${more}</span>`);
   }
+  meta.push(...staleBadges(t));
   if ((t.depsUnresolved || []).length) {
     meta.push(`<span class="badge err" title="Unresolved after: ${esc(t.depsUnresolved.join(' · '))} — edit the card or let the Sensei fix the link">⛓ unresolved dep</span>`);
   }
@@ -518,7 +537,11 @@ function patchCardEl(el, t, pass) {
   if (t.status === 'done') {
     const bits = [repoOf(t)];
     if (t.prUrl) bits.push('PR');
-    el.innerHTML = `${seal}<div class="done-row"><span class="done-check" aria-hidden="true">✓</span><div class="title">${esc(t.title)}</div><span class="done-meta">${esc(bits.filter(Boolean).join(' · '))}</span>${quick}</div>`;
+    // The compact row drops the meta line, but a card still waiting on its
+    // merge can be rebuilt, so it keeps its stale badges under the row.
+    const behind = staleBadges(t);
+    const under = behind.length ? `<div class="meta">${behind.join('')}</div>` : '';
+    el.innerHTML = `${seal}<div class="done-row"><span class="done-check" aria-hidden="true">✓</span><div class="title">${esc(t.title)}</div><span class="done-meta">${esc(bits.filter(Boolean).join(' · '))}</span>${quick}</div>${under}`;
     return;
   }
 

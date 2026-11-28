@@ -17,6 +17,7 @@ import { state, RUNNING_LIKE, COLUMNS, CTX_WINDOW } from './state.js';
 import { $, esc, relTime, fmtTok, fmtClock, nearBottom } from './util.js';
 import { api, confirmDlg, alertDlg, withBusy, toast } from './api.js';
 import { depsUnmet, isPrUnshipped, usesUnmet, useLabel } from './deps.js';
+import { staleEntries, staleTitle } from './stale.js';
 import { mdToHtml } from './markdown.js';
 import { loadTasks, applyOptimistic, rollbackOptimistic, mergeTaskResponse } from './board.js';
 import { openModal } from './modals.js';
@@ -295,7 +296,8 @@ function metaKey(t) {
     t.v !== undefined ? t.v : null, t.status, t.model, t.effort, t.permissionMode, t.permissionBlocked,
     t.cwd, t.prChecks, t.deps, t.depsUnresolved, t.createdAt, t.updatedAt, t.ctxTokens,
     t.modelUsed, t.skills, t.stats, t.sessionId, t.runCwd, t.prUrl, t.prBaseBranch, t.published,
-    depPart, held, usesUnmet(t), cfg.models, cfg.efforts, cfg.permissionModes,
+    depPart, held, usesUnmet(t), t.contractsUsed, staleEntries(t, state.contracts),
+    cfg.models, cfg.efforts, cfg.permissionModes,
   ]);
 }
 
@@ -381,8 +383,18 @@ export function renderDrawerMeta(t) {
   if (t.skills && t.skills.length) bits.push(`skills: ${t.skills.join(', ')}`);
   // Every version this card published, not just the newest per name.
   for (const p of t.published || []) bits.push({ text: `published: ${p.name} v${p.version}`, title: `sha256 ${p.sha256}` });
-  // The contract versions the last launch was built against.
-  for (const c of t.contractsUsed || []) bits.push({ text: `built against ${c.name} v${c.version}`, title: `sha256 ${c.sha256}` });
+  // The contract versions the last launch was built against. Shipped cards say
+  // when they are behind too: here it is history, not a call to act.
+  const behind = staleEntries(t, state.contracts);
+  for (const c of t.contractsUsed || []) {
+    const text = `built against ${c.name} v${c.version}`;
+    const e = behind.find((x) => x.name === c.name && x.builtVersion === c.version);
+    // A pinned entry is never judged, so it must not claim to be compatible.
+    const verdict = e && !e.breaking ? ` (${e.pinned ? 'pinned' : 'compatible'})` : '';
+    bits.push(e
+      ? { text: `${text}, v${e.latestVersion} is out${verdict}`, title: staleTitle(e) }
+      : { text, title: `sha256 ${c.sha256}` });
+  }
   if (t.stats) {
     // one run-stats chip: turns · wall clock · tokens (was three)
     const s = t.stats;

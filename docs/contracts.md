@@ -93,6 +93,31 @@ again, so the field always describes the latest launch. If a contract cannot be
 read at launch the card goes to Review with a `Failed to launch` error instead
 of running without it.
 
+## When a card falls behind
+
+A card is behind when a contract in its `contractsUsed` has a newer version. It
+is broken by it when the version it was built against is older than the list
+entry's `lastBreaking` (the highest version that broke compatibility; a list
+without the field counts as `0`). A card whose `uses` pins that name is never
+counted as broken, because a rebuild would get the same version. Nothing is
+stored on the card: `lib/stale.js` and its browser copy `public/js/stale.js`
+work it out each time. What counts as breaking is defined in
+[Contract compatibility](contract-compat.md).
+
+When a new version breaks compatibility, every card it breaks that has not
+shipped (not Done, or Done with its PR still unmerged) gets a transcript note,
+and one [notification](notifications.md) names them all. Queued cards are left
+out, because they resolve their contracts again when they launch.
+
+| Where | Breaking | Compatible | Pinned |
+|---|---|---|---|
+| Card tile (unshipped cards only) | red `⚠ api v1, v3 is out` | plain `api v3 is out` | plain `api v3 is out` |
+| Drawer chip (every card) | `built against api v1, v3 is out` | `built against api v1, v3 is out (compatible)` | `built against api v1, v3 is out (pinned)` |
+
+For a stale entry the chip's tooltip says what to do instead of showing the sha.
+A re-run, or a follow-up that resumes the session, records `contractsUsed` again,
+which clears all of this.
+
 ## The Contracts tab
 
 **Contracts** sits next to Archive in the header (palette command *Go to Contracts*,

@@ -1087,6 +1087,8 @@ app.post('/api/contracts', (req, res) =>
     if (result.created) {
       broadcast({ type: 'contracts' });
       runner.pumpQueue();
+      // After the pump: a card it just launched is already on the new version.
+      publishLib.announceStale(result.contract);
     }
     return result;
   })
