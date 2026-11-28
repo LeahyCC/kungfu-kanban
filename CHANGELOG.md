@@ -5,6 +5,14 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.29.1] - 2026-11-27
+
+### Fixed
+- Site: `www.kungfu-kanban.com/` redirects to the bare domain. The old rule matched every path except the home page, so the home page was served at two addresses.
+- Site: the compare and docs pages had no `<h1>`. Their top heading is one now and looks the same.
+- Site: the home page title, description and heading say "Claude Code kanban board", the compare page title does too, and the sitemap dates are current.
+- Site: the structured data listed macOS as the only operating system. It lists Windows and Linux too.
+
 ## [1.29.0] - 2026-11-15
 
 ### Added
