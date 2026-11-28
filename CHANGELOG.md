@@ -5,6 +5,19 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.33.0] - 2026-11-28
+
+### Added
+- `npm run flow-report` has two new columns: `contracts` shows what a card used and published, and `headStart` shows how long before the publishing card's PR merged it started (#194).
+- Under the report's summary line, cards that waited with `uses`, waited with `after:` or did not wait each get their own line of totals (#194).
+
+### Changed
+- The **Not breaking** tooltip and confirm text on the Contracts tab now say more exactly which cards the mark frees (#195).
+- Transcript and error notes about cleanup after a merge now start with `PR cleanup` instead of `PR watch cleanup` (#195).
+
+### Fixed
+- The Sensei's board snapshot reads the contracts index once for the merge check, not once for every card that used a contract (#195).
+
 ## [1.32.0] - 2026-11-28
 
 ### Added
