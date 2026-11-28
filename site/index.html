@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kungfu Kanban — Kanban Board for Claude Code Agents</title>
+  <title>Claude Code Kanban Board | Kungfu Kanban</title>
   <meta name="description"
-    content="A local kanban board for Claude Code. Hand work out as cards: each runs in its own fresh session on the model it needs, so your main session stays small and you use fewer tokens.">
+    content="A Claude Code kanban board that runs on your machine. Each card is its own fresh session on the model it needs, so your main session stays small.">
   <link rel="canonical" href="https://kungfu-kanban.com/">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/icons/favicon-32x32.png" type="image/png" sizes="32x32">
@@ -42,10 +42,11 @@
       {
         "@type": "SoftwareApplication",
         "name": "Kungfu Kanban",
+        "alternateName": "Claude Code kanban board",
         "url": "https://kungfu-kanban.com/",
         "image": "https://kungfu-kanban.com/og.png",
         "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "macOS",
+        "operatingSystem": "macOS, Windows, Linux",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "license": "https://github.com/LeahyCC/kungfu-kanban/blob/main/LICENSE",
         "softwareRequirements": "Node.js 20+, Claude Code CLI with a Claude subscription",
@@ -173,10 +174,9 @@
       <section class="hero">
         <div class="mkt-inner hero-grid">
           <div class="hero-copy">
-            <p class="hero-kicker"><span class="pulse" aria-hidden="true"></span>LOCAL-FIRST · RUNS ON YOUR CLAUDE SUBSCRIPTION</p>
-            <h1>Hand off the work. <span class="muted">Keep the context.</span></h1>
+            <h1><span class="hero-kicker"><span class="pulse" aria-hidden="true"></span>LOCAL-FIRST CLAUDE CODE KANBAN BOARD · RUNS ON YOUR SUBSCRIPTION</span>Hand off the work. <span class="muted">Keep the context.</span></h1>
             <p class="hero-sub">
-              A kanban board for Claude Code that runs on your machine. Your main session writes short cards and hands them off. Each card is its own fresh agent on the model it needs, so the file reads, test logs and diffs never pile up in the conversation you are steering. Fewer tokens, no compacting halfway through, all on your subscription login.
+              A Claude Code kanban board that runs on your machine. Your main session writes short cards and hands them off. Each card is its own fresh agent on the model it needs, so the file reads, test logs and diffs never pile up in the conversation you are steering. Fewer tokens, no compacting halfway through, all on your subscription login.
             </p>
             <div class="install-box">
               <pre><span class="prompt">$ </span>git clone https://github.com/LeahyCC/kungfu-kanban.git

@@ -2,6 +2,12 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "www.kungfu-kanban.com" }],
+      "destination": "https://kungfu-kanban.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "www.kungfu-kanban.com" }],
       "destination": "https://kungfu-kanban.com/:path*",
