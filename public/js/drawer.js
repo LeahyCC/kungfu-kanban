@@ -389,8 +389,10 @@ export function renderDrawerMeta(t) {
   for (const c of t.contractsUsed || []) {
     const text = `built against ${c.name} v${c.version}`;
     const e = behind.find((x) => x.name === c.name && x.builtVersion === c.version);
+    // A pinned entry is never judged, so it must not claim to be compatible.
+    const verdict = e && !e.breaking ? ` (${e.pinned ? 'pinned' : 'compatible'})` : '';
     bits.push(e
-      ? { text: `${text}, v${e.latestVersion} is out${e.breaking ? '' : ' (compatible)'}`, title: staleTitle(e) }
+      ? { text: `${text}, v${e.latestVersion} is out${verdict}`, title: staleTitle(e) }
       : { text, title: `sha256 ${c.sha256}` });
   }
   if (t.stats) {

@@ -118,6 +118,8 @@ test('announce notes only unshipped cards with a breaking entry, and notifies on
   card('stale-merged', 'done', { openPr: true, prUrl: 'https://example.invalid/pull/2', prMergedAt: '2026-11-27T00:00:00Z' });
   card('stale-done', 'done');
   card('stale-pinned', 'review', { uses: [{ name: 'api', version: 1 }] });
+  card('stale-queued', 'queued'); // resolves again at launch
+  card('stale-followup-queued', 'queued', { sessionId: 'sess-q', pendingFollowUp: 'more' });
   card('stale-current', 'review', { contractsUsed: [built('api', 3)] });
   card('stale-other', 'review', { contractsUsed: [built('schema', 1)] });
 
@@ -137,6 +139,16 @@ test('announce notes only unshipped cards with a breaking entry, and notifies on
   assert.match(notified[0].title, /api v3 breaks 3 cards/);
   for (const id of told) assert.ok(notified[0].body.includes(`Card ${id}`), notified[0].body);
   assert.ok(!notified[0].body.includes('Card stale-done'));
+});
+
+test('announce skips a queued card, which resolves its contracts again at launch', () => {
+  card('only-queued', 'queued');
+  // The card is still behind (its tile says so); it just needs no telling.
+  assert.equal(stale.entries(store.state.tasks[0], listV3)[0].breaking, true);
+  stale.announce(breakingV3, listV3);
+  assert.deepEqual(notesOn('only-queued'), []);
+  assert.equal(notified.length, 0);
+  assert.equal(frames.length, 0);
 });
 
 test('announce says nothing for a compatible version, one with no compat, or no broken cards', () => {
@@ -160,9 +172,7 @@ test('a resumed follow-up records the new version, which clears the stale state'
   });
   task.contractsUsed = [built('rebuild', contracts.get('rebuild').contract.version)];
   contracts.publish({ name: 'rebuild', content: 'GET /b' });
-  // The store on this branch has no lastBreaking, so the fixture supplies it.
-  const list = () => contracts.list().map((c) => ({ ...c, lastBreaking: 2 }));
-  assert.deepEqual(stale.entries(task, list()), [
+  assert.deepEqual(stale.entries(task, contracts.list()), [
     { name: 'rebuild', builtVersion: 1, latestVersion: 2, breaking: true, pinned: false },
   ]);
 
@@ -174,5 +184,5 @@ test('a resumed follow-up records the new version, which clears the stale state'
   assert.equal(spawnCalls.length, before + 1);
   assert.ok(spawnCalls[before].args.includes('-r'), 'the same session was resumed');
   assert.equal(task.contractsUsed[0].version, 2);
-  assert.deepEqual(stale.entries(task, list()), []);
+  assert.deepEqual(stale.entries(task, contracts.list()), []);
 });

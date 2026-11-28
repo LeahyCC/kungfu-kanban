@@ -101,16 +101,18 @@ entry's `lastBreaking` (the highest version that broke compatibility; a list
 without the field counts as `0`). A card whose `uses` pins that name is never
 counted as broken, because a rebuild would get the same version. Nothing is
 stored on the card: `lib/stale.js` and its browser copy `public/js/stale.js`
-work it out each time.
+work it out each time. What counts as breaking is defined in
+[Contract compatibility](contract-compat.md).
 
 When a new version breaks compatibility, every card it breaks that has not
 shipped (not Done, or Done with its PR still unmerged) gets a transcript note,
-and one [notification](notifications.md) names them all.
+and one [notification](notifications.md) names them all. Queued cards are left
+out, because they resolve their contracts again when they launch.
 
-| Where | Breaking | Compatible or pinned |
-|---|---|---|
-| Card tile (unshipped cards only) | red `⚠ api v1, v3 is out` | plain `api v3 is out` |
-| Drawer chip (every card) | `built against api v1, v3 is out` | `built against api v1, v3 is out (compatible)` |
+| Where | Breaking | Compatible | Pinned |
+|---|---|---|---|
+| Card tile (unshipped cards only) | red `⚠ api v1, v3 is out` | plain `api v3 is out` | plain `api v3 is out` |
+| Drawer chip (every card) | `built against api v1, v3 is out` | `built against api v1, v3 is out (compatible)` | `built against api v1, v3 is out (pinned)` |
 
 For a stale entry the chip's tooltip says what to do instead of showing the sha.
 A re-run, or a follow-up that resumes the session, records `contractsUsed` again,
