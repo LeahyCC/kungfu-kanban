@@ -103,14 +103,14 @@ function showVerdict(line, action = null) {
   btn.textContent = action === 'undo' ? 'Undo' : 'Not breaking';
   btn.title = action === 'undo'
     ? `Go back to the board's own verdict on v${version}.`
-    : `Mark v${version} as compatible with v${version - 1}. Cards held back by it can merge again.`;
+    : `Mark v${version} as compatible with v${version - 1}. Cards held back only by v${version} can merge again.`;
 }
 
 // No re-read here: the server's 'contracts' event runs loadContracts, which
 // redraws the pane on this board and every other open one.
 async function changeCompat({ name, version, action }) {
   if (action === 'mark' && !(await confirmDlg(
-    `Mark ${name} v${version} as not breaking? Cards built against an older version stop being flagged and can merge again.`,
+    `Mark ${name} v${version} as not breaking? Cards flagged only because of v${version} stop being flagged and can merge again.`,
     { confirmLabel: 'Not breaking' }))) return;
   const url = `/api/contracts/${encodeURIComponent(name)}/${version}/compat`;
   const opts = action === 'undo' ? { method: 'DELETE' } : { method: 'PUT', body: { breaking: false } };
