@@ -1022,7 +1022,13 @@ pre code { background: none; border: none; padding: 0; white-space: pre; font-si
   background-image: linear-gradient(#161A1C 1px, transparent 1px), linear-gradient(90deg, #161A1C 1px, transparent 1px);
   background-size: 32px 32px;
 }
-.hero-figure img { position: relative; width: 72%; height: auto; }
+/* The bust is cut off at the waist, so it stands on the caption line (margin-top: auto in the
+   column flex) instead of floating in the middle of the frame. */
+.hero-figure img { position: relative; width: 70%; height: auto; margin-top: auto; margin-bottom: 40px; }
+/* On phones the caption wraps to two lines, so the bust stands a little higher and smaller. */
+@media (max-width: 520px) {
+  .hero-figure img { width: 62%; margin-bottom: 58px; }
+}
 .fig-tag, .fig-size { position: absolute; top: 12px; font-family: var(--font-mono), monospace; font-size: 10.5px; letter-spacing: 0.08em; color: var(--ink-400); }
 .fig-tag { left: 14px; }
 .fig-size { right: 14px; }
