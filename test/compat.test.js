@@ -17,9 +17,9 @@ const json = (v) => JSON.stringify(v, null, 2);
 
 describe('normalize', () => {
   test('strips one leading BOM and turns CRLF and lone CR into LF', () => {
-    assert.equal(normalize('﻿a\r\nb\rc\n'), 'a\nb\nc\n');
-    assert.equal(normalize('﻿﻿x'), '﻿x');
-    assert.equal(normalize('a﻿b'), 'a﻿b');
+    assert.equal(normalize('\uFEFFa\r\nb\rc\n'), 'a\nb\nc\n');
+    assert.equal(normalize('\uFEFF\uFEFFx'), '\uFEFFx');
+    assert.equal(normalize('a\uFEFFb'), 'a\uFEFFb');
   });
 
   test('keeps trailing spaces and tabs', () => {
@@ -122,7 +122,7 @@ describe('check: text', () => {
   test('whitespace-only changes are compatible', () => {
     assert.equal(compatible('a\nb\n', 'a   \n\n \t\nb\t \n'), 'only whitespace or blank lines changed');
     assert.equal(compatible('a\r\nb\r\n', 'a\nb\n'), 'no changes');
-    assert.equal(compatible('﻿same', 'same'), 'no changes');
+    assert.equal(compatible('\uFEFFsame', 'same'), 'no changes');
   });
 
   test('leading whitespace is meaningful', () => {
