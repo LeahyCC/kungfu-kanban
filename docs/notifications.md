@@ -2,7 +2,7 @@
 
 When a card lands in **Review** (or fails), you get notified. User-stopped runs
 don't notify. A new contract version that breaks cards also sends one
-notification naming them (see [Contracts](contracts.md#when-a-card-falls-behind)).
+notification naming them (see [Contracts](contracts.md#when-a-contract-changes)).
 
 ## macOS (on by default)
 
