@@ -20,6 +20,7 @@ lives here, one topic per file.
 | [Repo cards and PRs](pull-requests.md) | Worktrees, how a PR gets opened, PR watch and the auto-fixers |
 | [Contracts](contracts.md) | Files one card publishes for other cards to build against |
 | [Contract compatibility](contract-compat.md) | The rules for when a new contract version is breaking |
+| [Merge gate](merge-gate.md) | Why the board refuses to merge a card that a contract change broke, and the rebuild route |
 | [The Sensei](sensei.md) | The optional LLM manager: autonomy, triggers, guardrails |
 | [Subscription limits](limits.md) | Cooldown on a usage limit, model fallback |
 | [Notifications](notifications.md) | macOS, phone pushes through ntfy, the error tracker |
