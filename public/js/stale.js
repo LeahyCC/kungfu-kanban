@@ -24,6 +24,20 @@ export function staleEntries(task, contracts) {
   return out;
 }
 
+// The entries that stop the board merging a card's PR, and the sentence saying
+// why. The server words its 409 the same way: docs/merge-gate.md.
+// Mirrors lib/stale.js's mergeBlock() and blockReason(), keep both in sync.
+export function mergeBlock(task, contracts) {
+  return staleEntries(task, contracts).filter((e) => e.breaking);
+}
+
+export function blockReason(blocking) {
+  const parts = (Array.isArray(blocking) ? blocking : [])
+    .filter((e) => e && e.breaking)
+    .map((e) => `${e.name} v${e.builtVersion}, v${e.latestVersion} is out and breaks it`);
+  return parts.length ? `Cannot merge: built against ${parts.join('; ')}. Rebuild the card first.` : '';
+}
+
 // The tooltip the tile badge and the drawer chip share.
 export function staleTitle(e) {
   const built = `Built against ${e.name} v${e.builtVersion}. v${e.latestVersion} is out`;

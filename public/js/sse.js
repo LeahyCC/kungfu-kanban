@@ -20,6 +20,13 @@ import { renderDrawerMeta, renderDrawerActions, closeDrawer, appendTranscriptEnt
 
 const managerVisible = () => !$('#managerView').classList.contains('hidden');
 
+// A new contract version can block or free the open card's merge button.
+async function reloadContracts() {
+  await loadContracts();
+  const t = state.tasks.find((x) => x.id === state.drawerId);
+  if (t) renderDrawerActions(t); // redraws only if the block changed
+}
+
 export function connectSSE() {
   const es = new EventSource('/api/events');
   // EventSource reconnects on its own; surface the gap so a stale board is
@@ -35,14 +42,14 @@ export function connectSSE() {
       sseWasDown = false;
       loadTasks();
       if (managerVisible()) loadManager();
-      loadContracts(); // always: uses: badges read the list too
+      reloadContracts(); // always: uses: badges read the list too
     }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       loadTasks();
       if (managerVisible()) loadManager();
-      loadContracts();
+      reloadContracts();
     }
   });
 
@@ -95,7 +102,7 @@ export function connectSSE() {
       return;
     }
     if (evt.type === 'contracts') {
-      loadContracts(); // a new version can release a card waiting on uses:
+      reloadContracts(); // a new version can release a card waiting on uses:
       return;
     }
     if (evt.type === 'errors') {

@@ -37,6 +37,56 @@ test('staleEntries matches lib/stale.js for the same fixtures', async () => {
   assert.deepEqual(staleEntries(TASKS.several, LIST).map((e) => [e.name, e.breaking]), [['api', true], ['schema', false]]);
 });
 
+// The sentences are the ones in docs/merge-gate.md.
+const BLOCKS = {
+  breaking: {
+    task: { contractsUsed: [built('api', 1)] },
+    list: [row('api', 3, 3)],
+    names: ['api'],
+    reason: 'Cannot merge: built against api v1, v3 is out and breaks it. Rebuild the card first.',
+  },
+  compatible: { task: { contractsUsed: [built('api', 1)] }, list: [row('api', 2, 0)], names: [], reason: '' },
+  pinned: {
+    task: { contractsUsed: [built('api', 1)], uses: [{ name: 'api', version: 1 }] },
+    list: [row('api', 3, 3)],
+    names: [],
+    reason: '',
+  },
+  'up to date': { task: { contractsUsed: [built('api', 3)] }, list: [row('api', 3, 3)], names: [], reason: '' },
+  'two contracts, one compatible left out': {
+    task: { contractsUsed: [built('api', 1), built('schema', 1), built('db', 2)] },
+    list: [row('api', 3, 3), row('schema', 2, 0), row('db', 4, 4)],
+    names: ['api', 'db'],
+    reason: 'Cannot merge: built against api v1, v3 is out and breaks it; db v2, v4 is out and breaks it. Rebuild the card first.',
+  },
+  'no contractsUsed': { task: {}, list: [row('api', 3, 3)], names: [], reason: '' },
+  'no task, no list': { task: null, list: undefined, names: [], reason: '' },
+};
+
+test('mergeBlock keeps the breaking entries and blockReason words them', async () => {
+  const { mergeBlock, blockReason, staleEntries } = await import('../public/js/stale.js');
+  for (const [label, f] of Object.entries(BLOCKS)) {
+    const blocking = mergeBlock(f.task, f.list);
+    assert.deepEqual(blocking.map((e) => e.name), f.names, label);
+    assert.equal(blockReason(blocking), f.reason, label);
+    // The contract's recipe starts from all entries, so unfiltered input works too.
+    assert.equal(blockReason(staleEntries(f.task, f.list)), f.reason, `${label}, unfiltered`);
+  }
+  assert.equal(blockReason([]), '');
+  assert.equal(blockReason(undefined), '');
+});
+
+// Skipped until lib/stale.js has the server's half of the gate.
+test('mergeBlock and blockReason match lib/stale.js', {
+  skip: !(server.mergeBlock && server.blockReason) && 'lib/stale.js has no mergeBlock yet',
+}, async () => {
+  const { mergeBlock, blockReason } = await import('../public/js/stale.js');
+  for (const [label, f] of Object.entries(BLOCKS)) {
+    assert.deepEqual(mergeBlock(f.task, f.list), server.mergeBlock(f.task, f.list), label);
+    assert.equal(blockReason(mergeBlock(f.task, f.list)), server.blockReason(server.mergeBlock(f.task, f.list)), label);
+  }
+});
+
 test('the tooltip says whether a rebuild is needed', async () => {
   const { staleEntries, staleTitle } = await import('../public/js/stale.js');
   const title = (task) => staleTitle(staleEntries(task, [row('api', 3, 3)])[0]);
