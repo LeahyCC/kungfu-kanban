@@ -1,6 +1,7 @@
 const DATA_DIR = require('./helpers/temp-data-dir');
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -54,11 +55,126 @@ describe('lib/contracts', () => {
     assert.equal(back.contract.version, 3);
   });
 
-  test('CRLF and multi-byte content round-trip byte for byte', () => {
-    const body = 'line1\r\nline2\r\n\u00e9\u4e2d\ud83d\ude00\r\n';
+  test('CRLF and BOM are normalised; multi-byte text and trailing spaces are kept', () => {
+    const body = '\ufeffline1  \r\nline2\r\u00e9\u4e2d\ud83d\ude00\r\n';
+    const stored = 'line1  \nline2\n\u00e9\u4e2d\ud83d\ude00\n';
     const { contract } = contracts.publish({ name: 'crlf', content: body });
-    assert.equal(contract.bytes, Buffer.byteLength(body));
-    assert.equal(contracts.get('crlf').content, body);
+    assert.equal(contract.bytes, Buffer.byteLength(stored));
+    assert.equal(contract.sha256, crypto.createHash('sha256').update(stored).digest('hex'));
+    assert.equal(contracts.get('crlf').content, stored);
+    assert.equal(fs.readFileSync(path.join(CONTRACTS_DIR, 'crlf', '1.txt'), 'utf8'), stored);
+  });
+
+  // Regression: the store hashed raw text, so an editor that saved CRLF or
+  // added a BOM produced a new version with no visible change.
+  test('a CRLF or BOM copy of the latest version is a no-op', () => {
+    const lf = contracts.publish({ name: 'eol', content: 'a\nb\n' });
+    const crlf = contracts.publish({ name: 'eol', content: 'a\r\nb\r\n' });
+    const bom = contracts.publish({ name: 'eol', content: '\ufeffa\nb\n' });
+    const cr = contracts.publish({ name: 'eol', content: 'a\rb\r' });
+    for (const r of [crlf, bom, cr]) {
+      assert.equal(r.created, false);
+      assert.deepEqual(r.contract, lf.contract);
+    }
+    assert.equal(contracts.get('eol').contract.version, 1);
+  });
+
+  test('a version stored raw with CRLF by an older board dedupes against its LF copy', () => {
+    const indexFile = path.join(CONTRACTS_DIR, 'index.json');
+    const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+    const raw = 'old\r\nboard\r\n';
+    fs.mkdirSync(path.join(CONTRACTS_DIR, 'raw-eol'), { recursive: true });
+    fs.writeFileSync(path.join(CONTRACTS_DIR, 'raw-eol', '1.txt'), raw);
+    index['raw-eol'] = {
+      versions: [{ name: 'raw-eol', version: 1, sha256: crypto.createHash('sha256').update(raw).digest('hex'), taskId: null, publishedAt: new Date().toISOString(), ext: 'txt', bytes: raw.length }],
+    };
+    fs.writeFileSync(indexFile, JSON.stringify(index));
+    const r = contracts.publish({ name: 'raw-eol', content: 'old\nboard\n' });
+    assert.equal(r.created, false);
+    assert.equal(r.contract.version, 1);
+    assert.equal(r.contract.compat, null);
+  });
+
+  test('compat is null on v1 and the checker answer on later versions', () => {
+    const v1 = contracts.publish({ name: 'cmp', content: 'GET /a\n' }).contract;
+    assert.equal(v1.compat, null);
+    const v2 = contracts.publish({ name: 'cmp', content: 'GET /a\nGET /b\n' }).contract;
+    assert.deepEqual(v2.compat, { breaking: false, reason: 'only added 1 line' });
+    const v3 = contracts.publish({ name: 'cmp', content: 'GET /b\n' }).contract;
+    assert.equal(v3.compat.breaking, true);
+    assert.match(v3.compat.reason, /line 1 was removed or changed: `GET \/a`/);
+    const stored = JSON.parse(fs.readFileSync(path.join(CONTRACTS_DIR, 'index.json'), 'utf8')).cmp.versions;
+    assert.deepEqual(stored.map((v) => v.compat), [null, v2.compat, v3.compat]);
+    assert.deepEqual(Object.keys(v3), ['name', 'version', 'sha256', 'taskId', 'publishedAt', 'ext', 'bytes', 'compat']);
+  });
+
+  test('JSON contracts are compared as JSON', () => {
+    contracts.publish({ name: 'cmp-json', content: '{"user":{"email":"a"}}', ext: 'json' });
+    const v2 = contracts.publish({ name: 'cmp-json', content: '{\n  "user": { "email": "a", "phone": "1" }\n}\n', ext: 'json' });
+    assert.deepEqual(v2.contract.compat, { breaking: false, reason: 'only added keys: `user.phone`' });
+  });
+
+  test('list() reports lastBreaking for none, one and several breaking versions', () => {
+    contracts.publish({ name: 'lb-none', content: 'a' });
+    contracts.publish({ name: 'lb-none', content: 'a\nb' });
+    contracts.publish({ name: 'lb-one', content: 'a' });
+    contracts.publish({ name: 'lb-one', content: 'z' });
+    contracts.publish({ name: 'lb-one', content: 'z\ny' });
+    for (const c of ['a', 'b', 'b\nc', 'd', 'd\ne']) contracts.publish({ name: 'lb-many', content: c });
+    const rows = Object.fromEntries(contracts.list().map((r) => [r.name, r]));
+    assert.equal(rows['lb-none'].lastBreaking, 0);
+    assert.equal(rows['lb-one'].lastBreaking, 2);
+    assert.equal(rows['lb-one'].version, 3);
+    assert.equal(rows['lb-many'].lastBreaking, 4);
+    assert.equal(rows['lb-many'].compat.breaking, false);
+    contracts.publish({ name: 'lb-single', content: 'only' });
+    assert.equal(contracts.list().find((r) => r.name === 'lb-single').lastBreaking, 0);
+  });
+
+  test('get() returns every version oldest first with its compat', () => {
+    contracts.publish({ name: 'hist', content: 'a' });
+    contracts.publish({ name: 'hist', content: 'a\nb' });
+    contracts.publish({ name: 'hist', content: 'c' });
+    for (const res of [contracts.get('hist'), contracts.get('hist', 1)]) {
+      assert.deepEqual(res.versions.map((v) => v.version), [1, 2, 3]);
+      assert.deepEqual(Object.keys(res.versions[0]), ['version', 'sha256', 'publishedAt', 'compat']);
+      assert.deepEqual(res.versions.map((v) => v.compat && v.compat.breaking), [null, false, true]);
+    }
+    assert.equal(contracts.get('hist', 1).contract.compat, null);
+    assert.equal(contracts.get('hist').contract.compat.breaking, true);
+  });
+
+  test('an index written without compat fields reads back as legacy', () => {
+    const indexFile = path.join(CONTRACTS_DIR, 'index.json');
+    const good = fs.readFileSync(indexFile, 'utf8');
+    const index = JSON.parse(good);
+    const at = new Date().toISOString();
+    const legacy = (version, extra = {}) => ({ name: 'legacy', version, sha256: 'x'.repeat(64), taskId: null, publishedAt: at, ext: 'txt', bytes: 1, ...extra });
+    fs.mkdirSync(path.join(CONTRACTS_DIR, 'legacy'), { recursive: true });
+    for (const v of [1, 2, 3, 4]) fs.writeFileSync(path.join(CONTRACTS_DIR, 'legacy', `${v}.txt`), String(v));
+    index.legacy = {
+      versions: [legacy(1), legacy(2), legacy(3, { compat: { breaking: 'no', reason: 5 } }), legacy(4, { compat: { breaking: false, reason: 'fine' } })],
+    };
+    fs.writeFileSync(indexFile, JSON.stringify(index));
+    try {
+      const LEGACY = { breaking: true, reason: 'published before compatibility checks' };
+      const { versions, contract } = contracts.get('legacy', 2);
+      assert.deepEqual(contract.compat, LEGACY);
+      assert.deepEqual(versions.map((v) => v.compat), [null, LEGACY, LEGACY, { breaking: false, reason: 'fine' }]);
+      const row = contracts.list().find((r) => r.name === 'legacy');
+      assert.equal(row.lastBreaking, 3);
+      assert.deepEqual(row.compat, { breaking: false, reason: 'fine' });
+    } finally {
+      fs.writeFileSync(indexFile, good);
+    }
+  });
+
+  test('a missing previous file still publishes, marked breaking', () => {
+    contracts.publish({ name: 'lost', content: 'one' });
+    fs.rmSync(path.join(CONTRACTS_DIR, 'lost', '1.txt'));
+    const v2 = contracts.publish({ name: 'lost', content: 'two' }).contract;
+    assert.equal(v2.version, 2);
+    assert.deepEqual(v2.compat, { breaking: true, reason: 'the previous version could not be read' });
   });
 
   test('taskId defaults to null', () => {
