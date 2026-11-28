@@ -19,6 +19,7 @@ lives here, one topic per file.
 | [Importing cards](importing.md) | The Markdown format, the watch folder, GitHub issues, the `kungfu-todo` skill |
 | [Repo cards and PRs](pull-requests.md) | Worktrees, how a PR gets opened, PR watch and the auto-fixers |
 | [Contracts](contracts.md) | Files one card publishes for other cards to build against |
+| [Contract compatibility](contract-compat.md) | The rules for when a new contract version is breaking |
 | [The Sensei](sensei.md) | The optional LLM manager: autonomy, triggers, guardrails |
 | [Subscription limits](limits.md) | Cooldown on a usage limit, model fallback |
 | [Notifications](notifications.md) | macOS, phone pushes through ntfy, the error tracker |

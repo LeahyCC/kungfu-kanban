@@ -5,6 +5,19 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.31.0] - 2026-11-27
+
+### Added
+- Each new version of a contract is now marked compatible or breaking, with a one line reason. The rules are in `docs/contract-compat.md`. Contracts are stored with LF line endings and no byte order mark, so a change of line endings alone no longer makes a new version (#185).
+- A card now shows when a contract it was built against has a newer version. Unshipped cards get a badge on the tile, red if the change breaks them, and the drawer says the same. A breaking publish also adds a note to each unshipped card it breaks and sends one notification naming them. Queued cards get no note, and a card pinned to a version is never marked as broken. Re-run a card or send a follow-up to bring it up to date (#186).
+
+### Changed
+- When the queue looks for cards to start, it reads the contracts index once instead of once for every card it checks (#184).
+
+### Fixed
+- The version picker on the Contracts tab has its label beside it again. It marks each version after the first as breaking or compatible, and a line above the content gives the reason (#187).
+- Docs: the contracts page matches what the board does now, and the missing 1.25.0 heading is back in this changelog.
+
 ## [1.30.0] - 2026-11-27
 
 ### Changed
@@ -78,6 +91,8 @@ compares your clone against `origin/main` and offers a one-click update.
 - **The Sensei now ships off.** Most boards are driven from a Claude Code session, and that session is the manager: it writes the cards, launches them, reads the PRs and merges them. A Sensei working underneath it pays twice for the same fix and can merge a diff nobody read. Tick "Sensei enabled" in the Manager tab and everything it has always done comes back, unchanged. Existing boards keep whatever is in their `data/settings.json`; this moves the default only, so untick the box to turn it off on a board you have been running (#172).
 - Off no longer means deaf. A message you send yourself — the Sensei chat, the rail's Ask box, ⇪ Split into cards, 🥋 Ask the Sensei to fix these — still gets a real run and a real answer, because a chat box that silently swallows every message is worse than none. Such a run can only propose: its actions are held for your ✓ whatever autonomy the Sensei was left on, so asking a switched-off Sensei a question is not the same as switching it back on. Everything event-driven (card finished, new card, PR settled, the interval tick) does nothing while it is off (#172).
 - The `kungfu-todo` skill now puts the calling session in charge instead of handing the batch to the Sensei. Owning the run was a conditional last section; it is the default now, and it spells out the whole lifecycle: confirm nothing else spawns or merges, launch, watch each card's CI and transcript, prefer a follow-up over a re-run, review every PR on its pushed head, then merge. It may merge a prose-only diff itself once checks are green, and must report and wait for a go-ahead before merging anything that touches code, tests or config (#172).
+
+## [1.25.0] — 2026-10-21
 
 ### Added
 - A card can wait on a contract with `uses: <name>` or `uses: <name>@<version>`, stored as `task.uses`. It stays in Queued until each named contract exists, and every new version starts waiting cards. This is weaker than `after:`: the contract was published, not the publishing card's code merged (#168).

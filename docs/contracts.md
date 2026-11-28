@@ -1,25 +1,39 @@
 # Contracts
 
-A contract is a named, versioned text file one card publishes so other cards can
-read it. The HTTP API stores and serves them, and a worktree card can publish a
-file it wrote (see [Publishing from a card](#publishing-from-a-card)), and the
-board has a [Contracts tab](#the-contracts-tab); dependencies on contracts come
-later. Content is any text (the board never
-parses it), up to 1 MB, with no NUL bytes. Files live in `data/contracts/<name>/<version>.<ext>`
-and the metadata in `data/contracts/index.json`.
+A contract is a named, versioned text file that one card publishes so other cards
+can build against it. For example, one card publishes `api-shape`:
 
-A contract's metadata is `{ name, version, sha256, taskId, publishedAt, ext, bytes }`.
-`version` starts at 1 and goes up by one each time a name gets new content;
-publishing the same content as the latest version changes nothing and returns
+1. A second card says `uses: api-shape`. It waits in Queued until that contract exists.
+2. When it launches, it gets the text of one exact version, and the card records which one.
+3. If a newer version is published later, the card is flagged as behind.
+
+Cards publish from their worktree (see [Publishing from a card](#publishing-from-a-card)).
+The HTTP API stores and serves the versions, and the [Contracts tab](#the-contracts-tab)
+shows them. Content is any text, up to 1 MB, with no NUL bytes. Files live in
+`data/contracts/<name>/<version>.<ext>` and the metadata in `data/contracts/index.json`.
+
+Content is stored with LF line endings and no leading byte order mark (BOM). So a
+change of line endings alone is not a new version. A version stored by an older
+board is served as it was saved.
+
+A version's metadata is
+`{ name, version, sha256, taskId, publishedAt, ext, bytes, compat }`. `sha256` and
+`bytes` describe the stored text. `compat` is `null` on version 1. On later
+versions it is `{ breaking, reason }` (see [When a contract changes](#when-a-contract-changes)).
+`version` starts at 1 and goes up by one each time a name gets new content.
+Publishing the same content as the latest version changes nothing and returns
 that version. `name` must match `^[a-z0-9][a-z0-9._-]{0,63}$` (no `..`, no trailing
 `.`, no Windows device names like `con`), and `ext` (default `txt`) must match `^[a-z0-9]{1,10}$`.
 
 | Request | Response |
 |---|---|
-| `POST /api/contracts` `{ name, content, ext?, taskId? }` | `{ contract, created }`; `created` is `false` when the content matched the latest version |
-| `GET /api/contracts` | `{ contracts: [...] }`, the latest metadata per name, no content |
-| `GET /api/contracts/:name` | `{ contract, content }` for the latest version |
-| `GET /api/contracts/:name/:version` | `{ contract, content }` for that version |
+| `POST /api/contracts` `{ name, content, ext?, taskId? }` | `{ contract, created }`. `contract` includes `compat`. `created` is `false` when the content matched the latest version |
+| `GET /api/contracts` | `{ contracts: [...] }`: the latest metadata per name plus `lastBreaking`, no content. `lastBreaking` is the highest version that was breaking, or `0` |
+| `GET /api/contracts/:name` | `{ contract, content, versions }` for the latest version |
+| `GET /api/contracts/:name/:version` | `{ contract, content, versions }` for that version |
+
+`versions` lists every version of the name, oldest first, as
+`{ version, sha256, publishedAt, compat }`.
 
 Invalid input gets a `400` and an unknown name or version a `404`, both as `{ error }`.
 Like the rest of `/api`, these routes sit behind the token gate.
@@ -93,30 +107,54 @@ again, so the field always describes the latest launch. If a contract cannot be
 read at launch the card goes to Review with a `Failed to launch` error instead
 of running without it.
 
-## When a card falls behind
+## When a contract changes
 
-A card is behind when a contract in its `contractsUsed` has a newer version. It
-is broken by it when the version it was built against is older than the list
-entry's `lastBreaking` (the highest version that broke compatibility; a list
-without the field counts as `0`). A card whose `uses` pins that name is never
-counted as broken, because a rebuild would get the same version. Nothing is
-stored on the card: `lib/stale.js` and its browser copy `public/js/stale.js`
-work it out each time. What counts as breaking is defined in
-[Contract compatibility](contract-compat.md).
+Say a card was built against `api` v1, and then v2 and v3 are published. The card
+is now behind. Whether it needs a rebuild depends on what changed.
 
-When a new version breaks compatibility, every card it breaks that has not
-shipped (not Done, or Done with its PR still unmerged) gets a transcript note,
-and one [notification](notifications.md) names them all. Queued cards are left
-out, because they resolve their contracts again when they launch.
+Each new version is compared with the one before it:
+
+| Verdict | In short |
+|---|---|
+| Compatible | Things were only added (JSON keys, items at the end of a JSON array, lines of text), or only formatting changed |
+| Breaking | Something old was removed or changed, JSON stopped parsing, or the board cannot tell |
+
+A version after the first with no stored verdict counts as breaking.
+[Contract compatibility](contract-compat.md) has the full rules.
+
+A card is behind when a contract in its `contractsUsed` has a newer version. The
+change is breaking for that card when any version newer than its own was
+breaking, even if the latest one is compatible. A card that pins the name in
+`uses` (such as `api@1`) is never marked breaking, because a rebuild would get the
+same version.
+
+Here is what a card built against `api` v1 shows once v3 is out:
 
 | Where | Breaking | Compatible | Pinned |
 |---|---|---|---|
-| Card tile (unshipped cards only) | red `⚠ api v1, v3 is out` | plain `api v3 is out` | plain `api v3 is out` |
-| Drawer chip (every card) | `built against api v1, v3 is out` | `built against api v1, v3 is out (compatible)` | `built against api v1, v3 is out (pinned)` |
+| Tile badge | red `⚠ api v1, v3 is out` | plain `api v3 is out` | plain `api v3 is out` |
+| Drawer chip | `built against api v1, v3 is out` | `built against api v1, v3 is out (compatible)` | `built against api v1, v3 is out (pinned)` |
 
-For a stale entry the chip's tooltip says what to do instead of showing the sha.
-A re-run, or a follow-up that resumes the session, records `contractsUsed` again,
-which clears all of this.
+The tile badge only shows on cards that have not shipped. A card has shipped when
+it is Done and is not waiting for its PR to merge. The drawer chip shows on every
+card. The tooltip on a badge, or on a chip that is behind, says whether a rebuild
+is needed. On an up to date chip, the tooltip shows the sha instead.
+
+When a breaking version is published, each unshipped card it breaks gets a note
+in its transcript:
+
+> contract api v3 is out and breaks v1, which this card was built against. Re-run it or send a follow-up to rebuild.
+
+The board also sends one [notification](notifications.md) that names all those
+cards, with a title such as `Contract api v3 breaks 2 cards`. Queued cards get no
+note and are not named, because they pick their versions again when they launch.
+A compatible version sends nothing.
+
+To bring a card up to date, re-run it or send a follow-up that resumes its
+session. The board picks the versions again, puts their text in the prompt and
+records them in `contractsUsed`, which clears the flags. A pinned entry stays on
+its pinned version. Nothing about being behind is saved on the card:
+`lib/stale.js` and its browser copy `public/js/stale.js` work it out each time.
 
 ## The Contracts tab
 
@@ -127,9 +165,20 @@ card's drawer; a card that has since been removed shows "(card removed)", and a
 contract posted straight to the API shows "API") and when it was published.
 Click a row to read the latest content in a read-only block, and use the version
 picker to read an older one. Content is always shown as plain text, never parsed
-as HTML or markdown. When a read returns `versions`, the picker marks each version
-after the first as `breaking` or `compatible`, and a line above the content gives
-that verdict and its reason. Without `versions`, the picker shows plain numbers.
+as HTML or markdown.
+
+The picker lists the newest version first, with labels like these:
+
+```
+v3 (latest) · breaking
+v2 · compatible
+v1
+```
+
+A line above the content gives the verdict for the version you picked. It reads
+`Breaking change from v2: <reason>` or `Compatible with v1: <reason>`. Version 1
+has no verdict in the picker and no line. If a read returns no `versions`, the
+picker shows only version numbers, with `(latest)` on the newest.
 
 A card that published something carries a badge on its tile for the newest
 version of each contract (`api v2`), and its drawer lists every version it
