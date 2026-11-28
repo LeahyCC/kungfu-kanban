@@ -293,6 +293,85 @@ describe('lib/contracts', () => {
   });
 });
 
+describe('lib/contracts hand marks', () => {
+  const indexFile = path.join(CONTRACTS_DIR, 'index.json');
+  const readIndex = () => JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+  const rowOf = (name) => contracts.list().find((c) => c.name === name);
+  const rejects = (status, message, fn) =>
+    assert.throws(fn, (e) => e instanceof contracts.ContractError && e.status === status && message.test(e.message));
+  const publishBroken = (name) => {
+    contracts.publish({ name, content: 'a\nb\n' });
+    contracts.publish({ name, content: 'a\n' });
+  };
+
+  test('marking lifts the verdict and lastBreaking, keeps the stored compat, and undo restores both', () => {
+    publishBroken('hand');
+    const stored = readIndex().hand.versions[1].compat;
+    assert.equal(rowOf('hand').lastBreaking, 2);
+
+    const manual = { breaking: false, reason: 'marked not breaking by hand', manual: true };
+    const marked = contracts.markNotBreaking('hand', '2');
+    assert.deepEqual(marked.contract, contracts.get('hand', 2).contract);
+    assert.deepEqual(marked.contract.compat, manual);
+    assert.equal(rowOf('hand').lastBreaking, 0);
+    assert.deepEqual(rowOf('hand').compat, manual);
+    assert.ok(!('compatOverride' in rowOf('hand')));
+    assert.deepEqual(contracts.get('hand').versions[1].compat, manual);
+    const meta = readIndex().hand.versions[1];
+    assert.deepEqual(meta.compat, stored);
+    assert.equal(meta.compatOverride.breaking, false);
+    assert.ok(!Number.isNaN(Date.parse(meta.compatOverride.at)));
+
+    let changes = 0;
+    const cleared = contracts.clearOverride('hand', 2, () => changes++);
+    assert.deepEqual(cleared.contract.compat, stored);
+    assert.equal(rowOf('hand').lastBreaking, 2);
+    assert.ok(!('compatOverride' in readIndex().hand.versions[1]));
+
+    const before = fs.statSync(indexFile).mtimeMs;
+    const text = fs.readFileSync(indexFile, 'utf8');
+    assert.deepEqual(contracts.clearOverride('hand', 2, () => changes++), cleared);
+    assert.equal(changes, 1);
+    assert.equal(fs.readFileSync(indexFile, 'utf8'), text);
+    assert.equal(fs.statSync(indexFile).mtimeMs, before);
+  });
+
+  test('marking the newest breaking version leaves an older one as lastBreaking', () => {
+    publishBroken('two-breaks');
+    contracts.publish({ name: 'two-breaks', content: 'z\n' });
+    contracts.markNotBreaking('two-breaks', 3);
+    assert.equal(rowOf('two-breaks').lastBreaking, 2);
+  });
+
+  test('refuses version 1, a version that is not breaking and an unknown one', () => {
+    contracts.publish({ name: 'refuse', content: 'a\n' });
+    contracts.publish({ name: 'refuse', content: 'a\nb\n' });
+    rejects(400, /^version 1 has nothing before it to break$/, () => contracts.markNotBreaking('refuse', 1));
+    rejects(409, /^v2 is not marked breaking$/, () => contracts.markNotBreaking('refuse', 2));
+    rejects(404, /no version 9/, () => contracts.markNotBreaking('refuse', 9));
+    rejects(404, /no version 2/, () => contracts.markNotBreaking('nobody', 2));
+    rejects(404, /no version 9/, () => contracts.clearOverride('refuse', 9));
+    rejects400(() => contracts.markNotBreaking('../x', 2));
+    rejects400(() => contracts.clearOverride('refuse', 'abc'));
+
+    publishBroken('twice');
+    contracts.markNotBreaking('twice', 2);
+    rejects(409, /^v2 is not marked breaking$/, () => contracts.markNotBreaking('twice', 2));
+  });
+
+  test('a hand edited compatOverride that is not a literal false is ignored', () => {
+    publishBroken('edited');
+    const stored = readIndex().edited.versions[1].compat;
+    for (const junk of [{ breaking: true }, { breaking: 'false' }, 'false', false, null, {}]) {
+      const index = readIndex();
+      index.edited.versions[1].compatOverride = junk;
+      fs.writeFileSync(indexFile, JSON.stringify(index));
+      assert.deepEqual(contracts.get('edited').contract.compat, stored, JSON.stringify(junk));
+      assert.equal(rowOf('edited').lastBreaking, 2, JSON.stringify(junk));
+    }
+  });
+});
+
 describe('store.writeFileAtomic', () => {
   test('writes strings and Buffers, leaves no tmp file, overwrites in place', () => {
     const file = path.join(DATA_DIR, 'plain.txt');

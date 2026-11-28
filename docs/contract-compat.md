@@ -117,6 +117,45 @@ Take one entry `used = { name, version }` from a card's `contractsUsed` and the
 With the entry above, a card built against v2 is behind and broken (v3 broke
 it). A card built against v3 is behind but not broken (v4 only added lines).
 
+## 5. Marking a version not breaking
+
+The rules above are strict on purpose, so rewording one line counts as breaking.
+A person can mark one version as compatible with the version before it, and undo
+that. The checker's stored `compat` is never overwritten.
+
+The mark is stored on the version's metadata in `data/contracts/index.json`,
+beside `compat`:
+
+```json
+{ "compatOverride": { "breaking": false, "at": "2026-11-28T09:14:03.120Z" } }
+```
+
+Only an object whose `breaking` is exactly `false` counts. Anything else in the
+field is ignored, and version 1 never reads it. While it counts, every response
+that carries the version's `compat` reads:
+
+```json
+{ "breaking": false, "reason": "marked not breaking by hand", "manual": true }
+```
+
+`manual` is only present on a hand marked version. `lastBreaking` skips that
+version, so it drops to the highest version that is still breaking. The raw
+`compatOverride` field is not served.
+
+| Route | Does |
+|---|---|
+| `PUT /api/contracts/:name/:version/compat` with `{ "breaking": false }` | marks the version |
+| `DELETE /api/contracts/:name/:version/compat` | removes the mark; with no mark it changes nothing |
+
+Both answer `{ contract }`. A change sends the `{ type: 'contracts' }` event, so
+open boards re-read.
+
+| Error | When |
+|---|---|
+| `400` | any other `PUT` body, version 1 on `PUT`, or an invalid name or version |
+| `404` | unknown name or version |
+| `409` | `PUT` on a version that is not marked breaking right now |
+
 ---
 
 See [contracts.md](contracts.md) for how contracts are published, stored and used.

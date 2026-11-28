@@ -70,6 +70,18 @@ test('a real publish: added lines are quiet, a removed line breaks, a CRLF copy 
   assert.equal(notified.length, 1);
 });
 
+test('marking the breaking version by hand clears a card, and undo flags it again', () => {
+  const first = contracts.publish({ name: 'marked', content: V1 });
+  contracts.publish({ name: 'marked', content: V3 });
+  const card = { contractsUsed: [{ name: 'marked', version: 1, sha256: first.contract.sha256 }] };
+  const breaking = () => stale.entries(card, contracts.list()).map((e) => e.breaking);
+  assert.deepEqual(breaking(), [true]);
+  contracts.markNotBreaking('marked', 2);
+  assert.deepEqual(breaking(), [false]);
+  contracts.clearOverride('marked', 2);
+  assert.deepEqual(breaking(), [true]);
+});
+
 test('a stale check that throws does not turn a published file into a failed publish', async () => {
   fs.writeFileSync(path.join(worktree, 'one.txt'), 'one');
   fs.writeFileSync(path.join(worktree, 'two.txt'), 'two');

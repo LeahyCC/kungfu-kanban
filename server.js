@@ -1117,6 +1117,24 @@ app.get('/api/contracts/:name', (req, res) => contractReply(res, () => contracts
 app.get('/api/contracts/:name/:version', (req, res) =>
   contractReply(res, () => contracts.get(req.params.name, req.params.version))
 );
+// A hand mark changes which cards read as behind, so open boards re-read.
+app.put('/api/contracts/:name/:version/compat', (req, res) =>
+  contractReply(res, () => {
+    // Exactly this body: a person can lift a breaking verdict, never set one.
+    const body = req.body;
+    if (!body || body.breaking !== false || Object.keys(body).length !== 1) {
+      throw new contracts.ContractError(400, 'only { "breaking": false } is supported');
+    }
+    const result = contracts.markNotBreaking(req.params.name, req.params.version);
+    broadcast({ type: 'contracts' });
+    return result;
+  })
+);
+app.delete('/api/contracts/:name/:version/compat', (req, res) =>
+  contractReply(res, () =>
+    contracts.clearOverride(req.params.name, req.params.version, () => broadcast({ type: 'contracts' }))
+  )
+);
 
 // --- Scheduled cards ---
 // Scheduled cards live in Backlog and never move columns themselves. Once a
