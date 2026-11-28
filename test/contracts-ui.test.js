@@ -19,3 +19,39 @@ test('latestPublished copes with a card that published nothing or has odd data',
   assert.deepEqual(latestPublished({ published: 'nope' }), []);
   assert.deepEqual(latestPublished({ published: [null, { version: 1 }] }), []);
 });
+
+const compatVersions = [
+  { version: 1, compat: null },
+  { version: 2, compat: { breaking: false, reason: 'only added 3 lines' } },
+  { version: 3, compat: { breaking: true, reason: 'removed key user.email' } },
+];
+
+test('versionOptions labels latest breaking, older compatible and version 1', async () => {
+  const { versionOptions } = await import('../public/js/state.js');
+  assert.deepEqual(versionOptions(compatVersions, 3), [
+    { version: 3, label: 'v3 (latest) · breaking' },
+    { version: 2, label: 'v2 · compatible' },
+    { version: 1, label: 'v1' },
+  ]);
+});
+
+test('versionOptions without a versions array gives the plain numbered list', async () => {
+  const { versionOptions } = await import('../public/js/state.js');
+  for (const missing of [undefined, null]) {
+    assert.deepEqual(versionOptions(missing, 3).map((o) => o.label), ['v3 (latest)', 'v2', 'v1']);
+  }
+});
+
+test('versionOptions copes with the list and the read disagreeing on the latest', async () => {
+  const { versionOptions } = await import('../public/js/state.js');
+  assert.deepEqual(versionOptions(compatVersions, 4).slice(0, 2).map((o) => o.label), ['v4 (latest)', 'v3 · breaking']);
+  assert.equal(versionOptions(compatVersions, 2)[0].label, 'v3 (latest) · breaking');
+});
+
+test('verdictLine words breaking and compatible, and says nothing otherwise', async () => {
+  const { verdictLine } = await import('../public/js/state.js');
+  assert.equal(verdictLine(compatVersions, 3), 'Breaking change from v2: removed key user.email');
+  assert.equal(verdictLine(compatVersions, 2), 'Compatible with v1: only added 3 lines');
+  assert.equal(verdictLine(compatVersions, 1), '');
+  assert.equal(verdictLine(undefined, 3), '');
+});

@@ -5,14 +5,14 @@
  * written with textContent, so a contract holding markup or markdown shows
  * literally. */
 
-import { state } from './state.js';
+import { state, versionOptions, verdictLine } from './state.js';
 import { $, esc, fmtLogTs } from './util.js';
 import { api } from './api.js';
 import { openDrawer, renderDrawerMeta } from './drawer.js';
 import { render } from './board.js';
 
 let items = [];
-let selected = null; // { name, version, latest } — what the detail pane shows
+let selected = null; // { name, version, latest, versions? } — what the detail pane shows
 let loadSeq = 0; // a slow response must not overwrite a newer pick
 
 export const contractsVisible = () => !$('#contractsView').classList.contains('hidden');
@@ -41,7 +41,9 @@ export async function loadContracts() {
   selected.latest = row.version;
   if (followLatest) selected.version = row.version;
   fillVersions();
-  if (followLatest) showContent();
+  // An older reader needs a re-read only to label the options that just appeared.
+  const unlabelled = selected.versions && !selected.versions.some((v) => v.version === row.version);
+  if (followLatest || unlabelled) showContent();
 }
 
 // Re-resolve card titles from state without refetching.
@@ -77,13 +79,19 @@ function renderRows() {
 function fillVersions() {
   const sel = $('#contractVersion');
   sel.innerHTML = '';
-  for (let v = selected.latest; v >= 1; v--) {
+  for (const { version, label } of versionOptions(selected.versions, selected.latest)) {
     const o = document.createElement('option');
-    o.value = String(v);
-    o.textContent = v === selected.latest ? `v${v} (latest)` : `v${v}`;
+    o.value = String(version);
+    o.textContent = label;
     sel.appendChild(o);
   }
   sel.value = String(selected.version);
+}
+
+function showVerdict(line) {
+  const el = $('#contractVerdict');
+  el.textContent = line;
+  el.classList.toggle('hidden', !line);
 }
 
 async function showContent() {
@@ -96,9 +104,14 @@ async function showContent() {
   if (!r || r.error) {
     pre.textContent = 'failed to load';
     $('#contractDetailMeta').textContent = '';
+    showVerdict('');
     return;
   }
-  pre.textContent = r.content;
+  // Rewriting identical text would throw away the reader's scroll position.
+  if (pre.textContent !== r.content) pre.textContent = r.content;
+  selected.versions = Array.isArray(r.versions) ? r.versions : null;
+  fillVersions();
+  showVerdict(verdictLine(selected.versions, version));
   const c = r.contract;
   $('#contractDetailMeta').textContent = `${c.bytes} bytes · ${String(c.sha256).slice(0, 8)} · ${fmtLogTs(c.publishedAt)}`;
 }
@@ -108,6 +121,7 @@ function select(name) {
   if (!row) return;
   selected = { name, version: row.version, latest: row.version };
   $('#contractDetail').classList.remove('hidden');
+  showVerdict(''); // the last contract's verdict must not sit under this name
   renderRows();
   fillVersions();
   showContent();

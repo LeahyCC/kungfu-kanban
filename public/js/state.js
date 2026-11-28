@@ -66,6 +66,33 @@ export function latestPublished(task) {
   return [...byName.values()];
 }
 
+// The Contracts tab's version picker, newest first. `versions` is what a
+// contract read returns; an older server sends none, which leaves plain numbers.
+// `latest` comes from the list and can be ahead of `versions` until the next
+// read, so a number with no entry still gets an option.
+export function versionOptions(versions, latest) {
+  const known = new Map((Array.isArray(versions) ? versions : []).map((v) => [v.version, v]));
+  const top = Math.max(latest, ...known.keys());
+  const options = [];
+  for (let v = top; v >= 1; v--) {
+    let label = v === top ? `v${v} (latest)` : `v${v}`;
+    const compat = known.get(v)?.compat;
+    if (compat) label += compat.breaking ? ' · breaking' : ' · compatible';
+    options.push({ version: v, label });
+  }
+  return options;
+}
+
+// One line on how a version relates to the one before it, or '' when there is
+// nothing to say (version 1, or no compatibility data). The reason quotes
+// contract text, so callers must render this as plain text.
+export function verdictLine(versions, version) {
+  const compat = Array.isArray(versions) ? versions.find((v) => v.version === version)?.compat : null;
+  if (!compat) return '';
+  const lead = compat.breaking ? 'Breaking change from' : 'Compatible with';
+  return `${lead} v${version - 1}: ${compat.reason}`;
+}
+
 // Slim SSE projections omit the heavy text fields (prompt, resultText,
 // acceptanceCriteria) and carry full:false — merge those shallowly over the
 // cached task so the omitted fields survive. Full payloads (no flag, e.g. the
