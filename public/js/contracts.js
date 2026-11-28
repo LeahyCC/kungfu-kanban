@@ -5,9 +5,9 @@
  * written with textContent, so a contract holding markup or markdown shows
  * literally. */
 
-import { state, versionOptions, verdictLine } from './state.js';
+import { state, versionOptions, verdictLine, compatAction } from './state.js';
 import { $, esc, fmtLogTs } from './util.js';
-import { api } from './api.js';
+import { api, confirmDlg, alertDlg, withBusy } from './api.js';
 import { openDrawer, renderDrawerMeta } from './drawer.js';
 import { render } from './board.js';
 
@@ -41,9 +41,9 @@ export async function loadContracts() {
   selected.latest = row.version;
   if (followLatest) selected.version = row.version;
   fillVersions();
-  // An older reader needs a re-read only to label the options that just appeared.
-  const unlabelled = selected.versions && !selected.versions.some((v) => v.version === row.version);
-  if (followLatest || unlabelled) showContent();
+  // Re-read even on an older version: a new option needs its label, and a hand
+  // mark changes a verdict without changing any of the list's version numbers.
+  showContent();
 }
 
 // Re-resolve card titles from state without refetching.
@@ -88,10 +88,34 @@ function fillVersions() {
   sel.value = String(selected.version);
 }
 
-function showVerdict(line) {
-  const el = $('#contractVerdict');
-  el.textContent = line;
-  el.classList.toggle('hidden', !line);
+// Which version the button was last drawn for, so a click can never act on a
+// version other than the one its label and tooltip name.
+let compatTarget = null; // { name, version, action }
+
+function showVerdict(line, action = null) {
+  $('#contractVerdict').textContent = line;
+  $('#contractVerdictRow').classList.toggle('hidden', !line);
+  compatTarget = action ? { name: selected.name, version: selected.version, action } : null;
+  const btn = $('#contractCompatBtn');
+  btn.classList.toggle('hidden', !compatTarget);
+  if (!compatTarget) return;
+  const { version } = compatTarget;
+  btn.textContent = action === 'undo' ? 'Undo' : 'Not breaking';
+  btn.title = action === 'undo'
+    ? `Go back to the board's own verdict on v${version}.`
+    : `Mark v${version} as compatible with v${version - 1}. Cards held back by it can merge again.`;
+}
+
+// No re-read here: the server's 'contracts' event runs loadContracts, which
+// redraws the pane on this board and every other open one.
+async function changeCompat({ name, version, action }) {
+  if (action === 'mark' && !(await confirmDlg(
+    `Mark ${name} v${version} as not breaking? Cards built against an older version stop being flagged and can merge again.`,
+    { confirmLabel: 'Not breaking' }))) return;
+  const url = `/api/contracts/${encodeURIComponent(name)}/${version}/compat`;
+  const opts = action === 'undo' ? { method: 'DELETE' } : { method: 'PUT', body: { breaking: false } };
+  const r = await api(url, { ...opts, quiet: true });
+  if (r.error) await alertDlg(r.error);
 }
 
 async function showContent() {
@@ -111,7 +135,7 @@ async function showContent() {
   if (pre.textContent !== r.content) pre.textContent = r.content;
   selected.versions = Array.isArray(r.versions) ? r.versions : null;
   fillVersions();
-  showVerdict(verdictLine(selected.versions, version));
+  showVerdict(verdictLine(selected.versions, version), compatAction(selected.versions, version));
   const c = r.contract;
   $('#contractDetailMeta').textContent = `${c.bytes} bytes · ${String(c.sha256).slice(0, 8)} · ${fmtLogTs(c.publishedAt)}`;
 }
@@ -138,5 +162,11 @@ $('#contractsList').addEventListener('click', (e) => {
 $('#contractVersion').addEventListener('change', (e) => {
   if (!selected) return;
   selected.version = Number(e.target.value);
+  showVerdict(''); // nor may the last version's verdict and button
   showContent();
+});
+
+$('#contractCompatBtn').addEventListener('click', (e) => {
+  const target = compatTarget;
+  if (target) withBusy(e.currentTarget, () => changeCompat(target));
 });

@@ -584,6 +584,39 @@ describe('contracts API', () => {
     }
   });
 
+  test('PUT and DELETE on a version compat mark it by hand and undo it', async () => {
+    await post({ name: 'mark', content: 'a\nb\n' });
+    await post({ name: 'mark', content: 'a\n' });
+    const send = (method, body, version = 2) =>
+      fetch(`${base}/api/contracts/mark/${version}/compat`, {
+        method, headers: { ...JSON_HEADERS, ...auth }, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    assert.equal((await fetch(`${base}/api/contracts/mark/2/compat`, { method: 'DELETE' })).status, 401);
+    for (const bad of [undefined, {}, { breaking: true }, { breaking: 'false' }, { breaking: false, reason: 'x' }]) {
+      const res = await send('PUT', bad);
+      assert.equal(res.status, 400, JSON.stringify(bad));
+      assert.equal((await res.json()).error, 'only { "breaking": false } is supported');
+    }
+    assert.equal((await send('PUT', { breaking: false }, 1)).status, 400);
+    assert.equal((await send('PUT', { breaking: false }, 9)).status, 404);
+
+    let res = await send('PUT', { breaking: false });
+    assert.equal(res.status, 200);
+    let body = await res.json();
+    assert.deepEqual(Object.keys(body), ['contract']);
+    assert.equal(body.contract.compat.manual, true);
+    assert.equal((await send('PUT', { breaking: false })).status, 409);
+
+    for (let i = 0; i < 2; i++) {
+      res = await send('DELETE');
+      assert.equal(res.status, 200);
+      body = await res.json();
+      assert.deepEqual(Object.keys(body), ['contract']);
+      assert.equal(body.contract.compat.breaking, true);
+    }
+  });
+
   test('GET /api/contracts lists latest metadata without content', async () => {
     const res = await get('/api/contracts');
     assert.equal(res.status, 200);

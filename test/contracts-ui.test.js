@@ -55,3 +55,22 @@ test('verdictLine words breaking and compatible, and says nothing otherwise', as
   assert.equal(verdictLine(compatVersions, 1), '');
   assert.equal(verdictLine(undefined, 3), '');
 });
+
+test('a hand marked version says so in the picker and the verdict line, and offers undo', async () => {
+  const { versionOptions, verdictLine, compatAction } = await import('../public/js/state.js');
+  const versions = [
+    ...compatVersions.slice(0, 2),
+    { version: 3, compat: { breaking: false, reason: 'marked not breaking by hand', manual: true } },
+  ];
+  assert.equal(versionOptions(versions, 3)[0].label, 'v3 (latest) · compatible (by hand)');
+  assert.equal(verdictLine(versions, 3), 'Compatible with v2: marked not breaking by hand');
+  assert.equal(compatAction(versions, 3), 'undo');
+});
+
+test('compatAction offers a mark only on a breaking verdict', async () => {
+  const { compatAction } = await import('../public/js/state.js');
+  assert.equal(compatAction(compatVersions, 3), 'mark');
+  assert.equal(compatAction(compatVersions, 2), null);
+  assert.equal(compatAction(compatVersions, 1), null);
+  assert.equal(compatAction(undefined, 3), null);
+});

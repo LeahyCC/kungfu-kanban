@@ -78,6 +78,7 @@ export function versionOptions(versions, latest) {
     let label = v === top ? `v${v} (latest)` : `v${v}`;
     const compat = known.get(v)?.compat;
     if (compat) label += compat.breaking ? ' · breaking' : ' · compatible';
+    if (compat && !compat.breaking && compat.manual) label += ' (by hand)';
     options.push({ version: v, label });
   }
   return options;
@@ -91,6 +92,16 @@ export function verdictLine(versions, version) {
   if (!compat) return '';
   const lead = compat.breaking ? 'Breaking change from' : 'Compatible with';
   return `${lead} v${version - 1}: ${compat.reason}`;
+}
+
+// What the button beside the verdict line does: 'mark' a breaking version as
+// compatible, 'undo' a hand mark, or null when the checker's own answer was
+// compatible (or there is no verdict) and there is nothing to change.
+export function compatAction(versions, version) {
+  const compat = Array.isArray(versions) ? versions.find((v) => v.version === version)?.compat : null;
+  if (!compat) return null;
+  if (compat.breaking) return 'mark';
+  return compat.manual ? 'undo' : null;
 }
 
 // Slim SSE projections omit the heavy text fields (prompt, resultText,
