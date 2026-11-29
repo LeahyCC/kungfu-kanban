@@ -768,7 +768,7 @@ app.post('/api/notify/test', (req, res) => {
 // --- Tasks ---
 const TASK_FIELDS = [
   'title', 'prompt', 'cwd', 'model', 'effort', 'permissionMode',
-  'skills', 'skillsAuto', 'agent', 'worktree', 'openPr', 'prBaseBranch', 'status', 'priority', 'acceptanceCriteria',
+  'skills', 'skillsAuto', 'agent', 'worktree', 'openPr', 'mcp', 'prBaseBranch', 'status', 'priority', 'acceptanceCriteria',
   'schedule', 'issueNumber', 'group', 'publishes',
   'prUrl', // repair hatch: lets a manually-created PR be attached to its card
   'permissionBlocked', // acknowledge-only: the UI may clear a block (null), never set one
@@ -792,6 +792,7 @@ function makeTask(b, createdBy = 'user') {
     agent: b.agent || null,
     worktree: !!b.worktree,
     openPr: !!b.openPr,
+    mcp: !!b.mcp, // false = the run loads no MCP connectors (runner.mcpArgs)
     prBaseBranch: typeof b.prBaseBranch === 'string' && b.prBaseBranch.trim() ? b.prBaseBranch.trim() : null,
     priority: Number.isInteger(b.priority) ? b.priority : 0,
     acceptanceCriteria: b.acceptanceCriteria || '',
@@ -879,6 +880,7 @@ app.patch('/api/tasks/:id', (req, res) => {
     if (f === 'title') task.title = (req.body.title || 'Untitled task').slice(0, 200);
     else if (f === 'priority') task.priority = Number.isInteger(req.body.priority) ? req.body.priority : 0;
     else if (f === 'skills') task.skills = Array.isArray(req.body.skills) ? req.body.skills : [];
+    else if (f === 'mcp') task.mcp = !!req.body.mcp;
     else if (f === 'group') task.group = typeof req.body.group === 'string' && req.body.group.trim() ? req.body.group.trim().slice(0, 60) : null;
     else if (f === 'permissionBlocked') {
       if (!req.body.permissionBlocked) {

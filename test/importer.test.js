@@ -24,6 +24,8 @@ const FIELD_CASES = [
   { name: 'worktree', fm: 'worktree: true', card: 'worktree: false', assertDefault: (c) => assert.equal(c.worktree, true), assertOverride: (c) => assert.equal(c.worktree, false) },
   { name: 'openPr', fm: 'openPr: true', card: 'openPr: no', assertDefault: (c) => assert.equal(c.openPr, true), assertOverride: (c) => assert.equal(c.openPr, false) },
   { name: 'pr alias', fm: 'pr: yes', card: null, assertDefault: (c) => assert.equal(c.openPr, true) },
+  { name: 'mcp', fm: 'mcp: true', card: 'mcp: no', assertDefault: (c) => assert.equal(c.mcp, true), assertOverride: (c) => assert.equal(c.mcp, false) },
+  { name: 'connectors alias', fm: 'connectors: yes', card: null, assertDefault: (c) => assert.equal(c.mcp, true) },
   { name: 'agent', fm: 'agent: explore', card: 'agent: general-purpose', assertDefault: (c) => assert.equal(c.agent, 'explore'), assertOverride: (c) => assert.equal(c.agent, 'general-purpose') },
   { name: 'skills', fm: 'skills: a, b', card: 'skills: c', assertDefault: (c) => assert.deepEqual(c.skills, ['a', 'b']), assertOverride: (c) => assert.deepEqual(c.skills, ['c']) },
   { name: 'acceptance', fm: null, card: null, skip: true }, // covered separately (### Acceptance section semantics)
@@ -147,6 +149,17 @@ test('importMarkdown: a Windows cwd override reaches the real created card (not 
   } finally {
     store.state.settings.defaultCwd = before;
     if (created) store.state.tasks = store.state.tasks.filter((t) => t.id !== created[0].id);
+  }
+});
+
+test('importMarkdown: mcp is off on a created card unless the file turns it on', () => {
+  const created = importMarkdown('## Plain card\nbody\n\n## Slack card\nmcp: true\nbody');
+  try {
+    assert.equal(created[0].mcp, false);
+    assert.equal(created[1].mcp, true);
+  } finally {
+    const ids = new Set(created.map((t) => t.id));
+    store.state.tasks = store.state.tasks.filter((t) => !ids.has(t.id));
   }
 });
 

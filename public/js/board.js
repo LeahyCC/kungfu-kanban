@@ -65,6 +65,7 @@ function specOf(t, isRunning) {
   if (t.effort && t.effort !== 'default') bits.push(String(t.effort).toUpperCase());
   if (t.worktree) bits.push('WT');
   if (t.openPr) bits.push('PR');
+  if (t.mcp) bits.push('MCP');
   if (!isRunning && t.stats && t.stats.turns) bits.push(`${t.stats.turns} TURNS`);
   return bits.join(' · ');
 }
@@ -120,7 +121,7 @@ const stampedSeals = new Set();
 const OWN_FIELDS = ['status', 'title', 'priority', 'createdBy', 'model', 'effort', 'agent',
   'worktree', 'issueNumber', 'deps', 'depsUnresolved', 'prUrl', 'prChecks', 'error', 'liveOut',
   'ctxTokens', 'stats', 'schedule', 'skillsAuto', 'skills', 'createdAt', 'updatedAt', 'group',
-  'permissionBlocked', 'openPr', 'prMergedAt', 'prClosedNoted', 'prBaseBranch', 'published'];
+  'permissionBlocked', 'openPr', 'mcp', 'prMergedAt', 'prClosedNoted', 'prBaseBranch', 'published'];
 
 function ownHash(t) {
   let s = '';

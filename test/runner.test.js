@@ -126,9 +126,22 @@ test('buildPrompt: skills + skillsAuto combine, skillsAuto wraps outermost, conv
 
 // --- buildArgs -------------------------------------------------------------
 
-test('buildArgs: minimal task produces just -p/--output-format/--verbose', () => {
+test('buildArgs: minimal task produces just the output flags, --strict-mcp-config and -p', () => {
   const args = buildArgs({ id: 'abc', prompt: 'hi', model: 'default' }, null);
-  assert.deepEqual(args, ['--output-format', 'stream-json', '--verbose', '-p']);
+  assert.deepEqual(args, ['--output-format', 'stream-json', '--verbose', '--strict-mcp-config', '-p']);
+});
+
+// Cards used to load every MCP connector in the user's global config: 16,400
+// tokens of context on every turn and about 2 s of startup on a machine with
+// 65 configured, for tools a coding card almost never calls. Now a card loads
+// none unless it sets `mcp`.
+test('buildArgs: a card loads no MCP connectors unless it sets mcp', () => {
+  for (const mcp of [undefined, false, null]) {
+    const args = buildArgs({ id: 'a', prompt: 'p', mcp }, null);
+    assert.ok(args.includes('--strict-mcp-config'), `mcp ${mcp}: strict`);
+    assert.ok(!args.includes('--mcp-config'), 'and no config is passed, so none load');
+  }
+  assert.ok(!buildArgs({ id: 'a', prompt: 'p', mcp: true }, null).includes('--strict-mcp-config'));
 });
 
 // The prompt travels on stdin (claude-spawn.js), never argv: Windows caps a
@@ -147,7 +160,7 @@ test('buildArgs: every flag lands before the trailing -p', () => {
     null,
   );
   assert.equal(args[args.length - 1], '-p');
-  for (const flag of ['--output-format', '--verbose', '--model', '--effort', '--permission-mode', '--agent', '--worktree', '--add-dir']) {
+  for (const flag of ['--output-format', '--verbose', '--strict-mcp-config', '--model', '--effort', '--permission-mode', '--agent', '--worktree', '--add-dir']) {
     assert.ok(args.indexOf(flag) > -1 && args.indexOf(flag) < args.length - 1, `${flag} must precede -p`);
   }
 });

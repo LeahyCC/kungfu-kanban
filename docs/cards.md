@@ -13,10 +13,28 @@
 | Agent               | `--agent`                    | your custom agents from `~/.claude/agents/*.md`                                                           |
 | Git worktree        | `--worktree kanban-<id>`     | isolates the run on its own branch                                                                        |
 | Open PR when done   | post-run `gh pr create`      | requires worktree; see below                                                                              |
+| Load MCP connectors | drops `--strict-mcp-config`  | off by default, so a run loads none. See [MCP connectors](#mcp-connectors)                                |
 | Priority            | sort order (0–3)             | 2+ shows the vermillion square                                                                            |
 | Acceptance criteria | review rubric                | what you (or the Sensei, when enabled) judge the finished card against                                    |
 | Repeat              | schedule (interval or daily) | `6h` every 6 hours, `14:30` daily — see [Scheduled cards](#scheduled-cards)                               |
 | Skills              | injected into the prompt     | pick from installed skills, or **✦ auto-select** to let the agent choose                                  |
+
+## MCP connectors
+
+A card runs without your MCP connectors (Slack, Linear, Figma and the rest).
+The board passes `--strict-mcp-config` to every card run and every follow-up,
+the same flag the Sensei uses.
+
+Connectors come from your own Claude config, not from the repo, and a coding
+card almost never calls one. Loading them is not free. On a machine with 65
+configured, each card paid 16,400 tokens of context on every turn and about two
+seconds at start, a quarter of what the card started with.
+
+When a card does need one, tick **Load MCP connectors** on the card, or write
+`mcp: true` in an import file. The card then loads everything, as it did
+before 1.34.0. Its tile shows `MCP`.
+
+Built-in tools, skills and `gh` are not connectors and are not affected.
 
 ## Skills & agents discovery
 

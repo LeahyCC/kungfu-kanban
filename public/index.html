@@ -331,6 +331,7 @@
         <div class="row wt-row">
           <label class="check-row" title="Run in an isolated git worktree on branch kanban-<id> — your main checkout stays untouched while the agent works"><input type="checkbox" name="worktree" /> Git worktree</label>
           <label class="check-row" title="After a successful run: commit anything left over, push the branch, and open a GitHub PR with your gh login. Needs the worktree box + an origin remote."><input type="checkbox" name="openPr" /> Open PR when done <span class="badge">gh</span></label>
+          <label class="check-row" title="Off: the run loads no MCP connectors, which keeps its context small and its start fast. Turn on only when this card has to call a connector, such as Slack or Linear."><input type="checkbox" name="mcp" /> Load MCP connectors</label>
         </div>
         <p class="hint">worktree = the agent works on an isolated branch (<span class="mono">kanban-&lt;id&gt;</span>); your checkout stays untouched. Open PR pushes that branch and opens a GitHub PR after a successful run (needs worktree + an origin remote).</p>
         <label>Group <span class="hint-inline">(optional — clusters related cards together on the board)</span>
@@ -401,6 +402,7 @@ openPr: true
 ## Card title — imperative, specific
 model: opus             # per-card overrides: model, effort, priority 0-3,
 priority: 2             # worktree, openPr, permissions, skills, cwd
+mcp: true               # load MCP connectors for this card (off by default)
 after: Earlier card title   # waits until that card is Done (repeat for several);
                         # or sequential: true in frontmatter chains the whole file
 The prompt: self-contained instructions for the executing agent.

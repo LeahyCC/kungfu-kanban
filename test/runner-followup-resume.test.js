@@ -37,6 +37,9 @@ store.state.settings.keepAwake = false;
 // closes, so that two-hour timer would hold the process open after the
 // tests finish (it did, on CI: the suite hung for an hour). 0 disables it.
 store.state.settings.maxRunMinutes = 0;
+// Same stub, same reason: no card here ever finishes, so each one holds a
+// slot. Room for all of them, or a later card would park in Queued.
+store.state.settings.maxConcurrent = 10;
 
 const { startTask } = require('../lib/runner');
 
@@ -65,6 +68,22 @@ test('startTask: a queued card with a pending follow-up resumes its session inst
   assert.equal(args[args.indexOf('-r') + 1], 'sess-abc');
   assert.equal(task.pendingFollowUp, null, 'consumed, not left dangling for the next launch');
   assert.match(task.prompt, /do one more thing/, 'the follow-up message reached the session');
+});
+
+// A follow-up is a new claude process. Without the flag it would load every
+// connector again, on a session that started without them.
+test('a resumed follow-up loads MCP connectors only for a card that sets mcp', () => {
+  spawnCalls.length = 0;
+  soloTask('card-mcp-off');
+  startTask('card-mcp-off');
+  assert.ok(spawnCalls[0].args.includes('-r'));
+  assert.ok(spawnCalls[0].args.includes('--strict-mcp-config'));
+
+  spawnCalls.length = 0;
+  soloTask('card-mcp-on', { mcp: true });
+  startTask('card-mcp-on');
+  assert.ok(spawnCalls[0].args.includes('-r'));
+  assert.ok(!spawnCalls[0].args.includes('--strict-mcp-config'));
 });
 
 test('startTask: a queued card with no pending follow-up still starts fresh as before', async () => {

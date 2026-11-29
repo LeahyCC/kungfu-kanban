@@ -37,6 +37,8 @@ The test in auth.spec.ts fails intermittently because…
 
 Recognized keys (case/space-insensitive): `cwd` (`dir`/`repo`), `model`, `effort`,
 `permissions`, `priority` (0–3), `worktree`, `openPr` (`pr`), `agent`,
+`mcp` (`connectors`, load MCP connectors for the card; off by default, see
+[Cards](cards.md#mcp-connectors)),
 `skills` (comma-separated), `acceptance`, `issue` (GitHub issue number),
 `base` (`prBase`/`baseBranch`, the PR's target branch), `after` (`deps`/`dependsOn`/
 `needs`, a prerequisite card title — repeat the line for several), `publishes`

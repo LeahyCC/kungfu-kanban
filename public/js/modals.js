@@ -31,7 +31,7 @@ function taskFormSnapshot() {
   const f = $('#taskForm');
   return JSON.stringify([
     f.title.value, f.prompt.value, f.cwd.value, f.model.value, f.effort.value,
-    f.permissionMode.value, f.agent.value, f.worktree.checked, f.openPr.checked,
+    f.permissionMode.value, f.agent.value, f.worktree.checked, f.openPr.checked, f.mcp.checked,
     f.priority.value, f.acceptanceCriteria.value, f.group.value, f.schedule.value,
     [...document.querySelectorAll('#skillPicker .skill-chip.on')].map((c) => c.dataset.name || 'auto'),
     [...document.querySelectorAll('#depPicker .skill-chip.on')].map((c) => c.dataset.id),
@@ -78,6 +78,7 @@ export function openModal(task) {
   fillSelect(f.agent, agentOpts, task && task.agent ? task.agent : '');
   f.worktree.checked = task ? !!task.worktree : false;
   f.openPr.checked = task ? !!task.openPr : false;
+  f.mcp.checked = task ? !!task.mcp : false;
   f.priority.value = String(task && task.priority ? task.priority : 0);
   f.acceptanceCriteria.value = task ? task.acceptanceCriteria || '' : '';
   f.group.value = task ? task.group || '' : '';
@@ -169,6 +170,7 @@ $('#taskForm').addEventListener('submit', (e) => {
     agent: f.agent.value || null,
     worktree: f.worktree.checked,
     openPr: f.openPr.checked,
+    mcp: f.mcp.checked,
     priority: parseInt(f.priority.value, 10) || 0,
     acceptanceCriteria: f.acceptanceCriteria.value,
     group: f.group.value,

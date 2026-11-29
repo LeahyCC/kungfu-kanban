@@ -5,6 +5,12 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.34.0] - 2026-11-28
+
+### Changed
+- Card runs and follow-ups no longer load your MCP connectors. On a machine with 65 configured, every card was carrying 16,400 tokens of connector tool lists on each turn and took about two seconds longer to start. A card that needs one can turn them back on: tick **Load MCP connectors** on the card, or write `mcp: true` in an import file. Such a card shows `MCP` on its tile (#197).
+- Existing cards get the new default too, on their next run or follow-up. If one of them was calling a connector, turn the box on for it.
+
 ## [1.33.0] - 2026-11-28
 
 ### Added
