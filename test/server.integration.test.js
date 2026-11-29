@@ -269,6 +269,17 @@ describe('HTTP contract (no auth gate)', () => {
     assert.equal(task.title.length, 200);
   });
 
+  test('POST and PATCH /api/tasks: mcp is a plain boolean, off unless asked for', async () => {
+    const plain = await (await postJson(base, '/api/tasks', { title: 'no connectors' })).json();
+    assert.equal(plain.mcp, false);
+    const on = await (await postJson(base, '/api/tasks', { title: 'connectors', mcp: true })).json();
+    assert.equal(on.mcp, true);
+    const off = await (await patchJson(base, `/api/tasks/${on.id}`, { mcp: 0 })).json();
+    assert.equal(off.mcp, false);
+    const back = await (await patchJson(base, `/api/tasks/${plain.id}`, { mcp: 'yes' })).json();
+    assert.equal(back.mcp, true);
+  });
+
   test('PATCH /api/tasks/:id — permissionBlocked is acknowledge-only: null clears, a value cannot set it', async () => {
     const created = await (await postJson(base, '/api/tasks', { title: 'blocked target' })).json();
     // attempting to SET a block from the outside is ignored

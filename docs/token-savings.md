@@ -46,6 +46,10 @@ constraints and decisions already made all go in the card. Ten cards are ten
 small contexts, where one session would have been a single context that grew
 ten times.
 
+A card also starts without your MCP connectors. Their tool lists ride along on
+every turn whether the card calls them or not, so the board leaves them out
+unless the card asks. See [MCP connectors](cards.md#mcp-connectors).
+
 ## Each card runs on the model it needs
 
 Model and effort are set per card: haiku at low effort for docs and chores,
