@@ -19,6 +19,7 @@ compares your clone against `origin/main` and offers a one-click update.
 ### Fixed
 - A request body that is not valid JSON, such as a Windows path with single backslashes, got an HTML page with a stack trace full of local paths. Every `/api` error is now a short JSON `{ "error" }`, and an unknown `/api` route is a JSON 404 (#198).
 - "OAuth session expired" now trips the board-wide logged-out notice, so the queue pauses instead of failing every card in turn (#198).
+- Save and Cancel in Settings stay pinned to the bottom of the modal. On a phone the Cards tab is taller than the screen, and they used to scroll out of reach (#198).
 
 ## [1.34.0] - 2026-11-28
 

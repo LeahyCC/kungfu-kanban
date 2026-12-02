@@ -1337,6 +1337,20 @@ input[type='file'] { border: none; background: none; padding: 4px 0; color: var(
   padding-top: 12px;
   border-top: 1px solid var(--rule);
 }
+/* The Cards tab is taller than a phone screen, and the modal scrolls inside
+   itself, so Save and Cancel at the end of the form went out of reach. Pinned
+   to the bottom of the scroll area they stay in view on every tab. Sticky
+   stops at the modal's 22px padding, so the bar reaches past it to sit on the
+   modal's edges and covers what scrolls under it. The background is inherited
+   through the form because themes repaint .modal (console.css uses paper-2). */
+#settingsForm { background: inherit; }
+#settingsForm .modal-actions {
+  position: sticky;
+  bottom: -22px;
+  margin: 10px -22px -22px;
+  padding: 12px 22px 22px;
+  background: inherit;
+}
 
 /* ---- settings: tabbed panes ---- */
 .set-tabs {
