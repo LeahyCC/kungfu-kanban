@@ -9,7 +9,7 @@
 | Working directory   | process `cwd`                | repo dropdown (scans the ⚙ Settings repos directory for git repos) or any path                            |
 | Model               | `--model`                    | default / fable / opus / sonnet / haiku                                                                   |
 | Effort              | `--effort`                   | default / low / medium / high / xhigh / max                                                               |
-| Permissions         | `--permission-mode`          | `acceptEdits` (default), `auto`, `plan`, `dontAsk`, `bypassPermissions` — see [Security](security-notes.md) |
+| Permissions         | `--permission-mode`          | `acceptEdits` (default), `auto`, `plan`, `dontAsk`, `bypassPermissions`. Coding cards want `auto`, see [Permissions](#permissions) |
 | Agent               | `--agent`                    | your custom agents from `~/.claude/agents/*.md`                                                           |
 | Git worktree        | `--worktree kanban-<id>`     | isolates the run on its own branch                                                                        |
 | Open PR when done   | post-run `gh pr create`      | requires worktree; see below                                                                              |
@@ -18,6 +18,35 @@
 | Acceptance criteria | review rubric                | what you (or the Sensei, when enabled) judge the finished card against                                    |
 | Repeat              | schedule (interval or daily) | `6h` every 6 hours, `14:30` daily — see [Scheduled cards](#scheduled-cards)                               |
 | Skills              | injected into the prompt     | pick from installed skills, or **✦ auto-select** to let the agent choose                                  |
+
+## Permissions
+
+A card runs headless, so nobody is there to approve a command. In `acceptEdits`,
+the default, the agent can edit files but the first shell command it needs
+(`npm test`, `uv sync`, `pytest`) stops the run. The card lands in Review marked
+`permissionBlocked`, and the run is spent.
+
+For coding cards pick `auto`: a safety check approves ordinary commands. Set it
+per card, or once in ⚙ Settings as **Default permissions**. An import warns in the
+error tracker about each worktree card that would run in `acceptEdits` without
+naming a mode itself. `bypassPermissions` skips every check; it is never the
+default, see [Security](security-notes.md).
+
+## Over the API
+
+`POST /api/tasks` and `PATCH /api/tasks/:id` take the field names a card has in
+`GET /api/tasks`: `permissionMode`, `acceptanceCriteria`, `openPr`. The import
+file's short forms (`permissions`, `pr`, `repo`) are not API fields. An unknown
+field is a `400` that names it, with the right name when it is a known short form:
+
+```json
+{ "error": "unknown field: permissions (did you mean permissionMode?)", "unknown": ["permissions"] }
+```
+
+A card that is stopping answers `409` to edits and to run until its process has
+exited and it reaches Review. A body that is not valid JSON is a `400` with a JSON
+`error`, as is every other `/api` error. In JSON a Windows path needs each
+backslash doubled.
 
 ## MCP connectors
 

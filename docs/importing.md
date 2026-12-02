@@ -47,6 +47,12 @@ Recognized keys (case/space-insensitive): `cwd` (`dir`/`repo`), `model`, `effort
 (frontmatter-only: chain every card in the file to the one above it). Unknown or
 invalid values are ignored; a card with no body uses its title as the prompt.
 
+`permissions` is the import file's name. Over the JSON API the same field is
+`permissionMode` (see [Cards](cards.md#over-the-api)). A worktree card that names no
+mode runs in the board default, usually `acceptEdits`, which blocks shell commands;
+the import adds a warning to the error tracker for each one. Write
+`permissions: auto` on coding cards (see [Cards](cards.md#permissions)).
+
 **Checklist** — a file with no `##` headings: every unchecked `- [ ] item`
 becomes a card (checked items are skipped).
 

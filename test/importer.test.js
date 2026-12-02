@@ -389,3 +389,46 @@ test('resolveDep: matches a board card by exact id or an 8+ char id prefix', () 
 test('resolveDep: an unresolvable reference returns null', () => {
   assert.equal(resolveDep('nothing matches this', []), null);
 });
+
+// A coding card that inherits acceptEdits stops on its first shell command and
+// spends a whole run to say so. The import warns while there is still time.
+test('importMarkdown: a worktree card left on acceptEdits gets an import warning; one that names a mode does not', () => {
+  const before = store.state.settings.defaultPermissionMode;
+  delete store.state.settings.defaultPermissionMode;
+  let created = [];
+  try {
+    created = importMarkdown([
+      '## Coding card\nworktree: true\nfix the bug',
+      '## Auto card\nworktree: true\npermissions: auto\nfix the bug',
+      '## Explicit acceptEdits card\nworktree: true\npermissions: acceptEdits\nedit docs',
+      '## Plain card\nanswer a question',
+    ].join('\n\n'));
+    const warns = errlog.list().filter((e) => e.kind === 'import' && /acceptEdits/.test(e.text));
+    const mine = warns.filter((e) => /Coding card/.test(e.text));
+    assert.equal(mine.length, 1, 'one warning for the coding card');
+    assert.equal(mine[0].taskId, created[0].id);
+    assert.match(mine[0].text, /permissions: auto/);
+    for (const name of ['Auto card', 'Explicit acceptEdits card', 'Plain card']) {
+      assert.ok(!warns.some((e) => e.text.includes(`"${name}"`)), `no warning for ${name}`);
+    }
+  } finally {
+    if (before) store.state.settings.defaultPermissionMode = before;
+    const ids = new Set(created.map((t) => t.id));
+    store.state.tasks = store.state.tasks.filter((t) => !ids.has(t.id));
+  }
+});
+
+test('importMarkdown: no warning when the board default is auto', () => {
+  const before = store.state.settings.defaultPermissionMode;
+  store.state.settings.defaultPermissionMode = 'auto';
+  let created = [];
+  try {
+    created = importMarkdown('## Board default card\nworktree: true\nfix it');
+    assert.equal(created[0].permissionMode, 'auto');
+    assert.ok(!errlog.list().some((e) => e.kind === 'import' && /Board default card/.test(e.text)));
+  } finally {
+    if (before) store.state.settings.defaultPermissionMode = before;
+    else delete store.state.settings.defaultPermissionMode;
+    store.state.tasks = store.state.tasks.filter((t) => t.id !== created[0]?.id);
+  }
+});

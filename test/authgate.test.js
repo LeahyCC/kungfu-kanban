@@ -21,6 +21,8 @@ test('detect: logged-out CLI phrasings match', () => {
     'authentication_error: OAuth token expired',
     'authentication error',
     'OAuth token revoked',
+    // Seen 2026-12-01: every card failed at launch with this, and the gate missed it.
+    'Failed to authenticate: OAuth session expired',
     '401 Unauthorized',
   ];
   for (const p of positives) assert.ok(detect(p), p);

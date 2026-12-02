@@ -406,7 +406,7 @@ function settingsFormSnapshot() {
   const f = $('#settingsForm');
   return JSON.stringify([
     f.defaultCwd.value, f.defaultPermissionMode.value, f.defaultModel.value, f.defaultEffort.value,
-    f.reposDir.value, f.ntfyTopic.value,
+    f.reposDir.value, f.worktreeRoot.value, f.ntfyTopic.value,
     f.notifyMac.checked, f.keepAwake.checked, f.archiveDays.value, f.prWatchMin.value,
     f.prWatchAutoFix.checked, f.prWatchAutoFixCi.checked, f.cleanupOnMerge.checked, f.prFooter.checked, f.terminal.checked, f.usageBudgetM.value,
   ]);
@@ -439,6 +439,7 @@ export function openSettings() {
   f.defaultModel.options[0].text = 'default (CLI picks)';
   f.defaultEffort.options[0].text = 'default (CLI picks)';
   f.reposDir.value = state.config.settings.reposDir || '';
+  f.worktreeRoot.value = state.config.settings.worktreeRoot || '';
   f.ntfyTopic.value = state.config.settings.ntfyTopic || '';
   f.notifyMac.checked = state.config.settings.notifyMac !== false;
   f.keepAwake.checked = state.config.settings.keepAwake !== false;
@@ -542,6 +543,7 @@ $('#settingsForm').addEventListener('submit', async (e) => {
       defaultModel: f.defaultModel.value,
       defaultEffort: f.defaultEffort.value,
       reposDir: f.reposDir.value,
+      worktreeRoot: f.worktreeRoot.value,
       ntfyTopic: f.ntfyTopic.value,
       notifyMac: f.notifyMac.checked,
       keepAwake: f.keepAwake.checked,

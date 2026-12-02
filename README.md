@@ -101,7 +101,9 @@ are running. See
 2. Cards launch, up to the **parallel** cap. A card that depends on another
    waits until that one has merged.
 3. Each repo card works in its own git worktree and opens a real pull request.
-   The board watches its CI.
+   The board watches its CI. Worktrees go inside the repo, at
+   `<repo>/.claude/worktrees/`, unless you set ⚙ Settings > **Worktree folder**
+   ([details](docs/pull-requests.md)).
 4. Your session reviews the PR and merges it once you say go. The board then
    removes the worktree and the branch.
 
