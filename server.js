@@ -775,6 +775,26 @@ const TASK_FIELDS = [
 ];
 const STATUSES = ['backlog', 'queued', 'running', 'stopping', 'review', 'done'];
 
+// Every key a task body may carry. deps, uses and schedule are handled apart
+// from TASK_FIELDS; skillsAuto and issueNumber are read by makeTask.
+const TASK_BODY_KEYS = new Set([...TASK_FIELDS, 'deps', 'uses', 'schedule']);
+// Import-file spellings people carry over into JSON. A PATCH with
+// {"permissions":"auto"} used to answer 200 and change nothing.
+const TASK_KEY_HINTS = {
+  permissions: 'permissionMode', perms: 'permissionMode', permission: 'permissionMode',
+  criteria: 'acceptanceCriteria', pr: 'openPr', after: 'deps', connectors: 'mcp',
+  dir: 'cwd', directory: 'cwd', repo: 'cwd',
+};
+
+// A 400 naming each key the task routes would otherwise drop without a word,
+// or null when every key is known.
+function unknownTaskKeys(body) {
+  const bad = Object.keys(body).filter((k) => !TASK_BODY_KEYS.has(k));
+  if (!bad.length) return null;
+  const named = bad.map((k) => (TASK_KEY_HINTS[k] ? `${k} (did you mean ${TASK_KEY_HINTS[k]}?)` : k));
+  return { error: `unknown field${bad.length > 1 ? 's' : ''}: ${named.join(', ')}`, unknown: bad };
+}
+
 const { parseSchedule, scheduleDue } = require('./lib/schedule');
 const publishLib = require('./lib/publish');
 
@@ -832,6 +852,8 @@ app.get('/api/tasks/:id', (req, res) => {
 
 app.post('/api/tasks', (req, res) => {
   const body = req.body || {};
+  const unknown = unknownTaskKeys(body);
+  if (unknown) return res.status(400).json(unknown);
   try {
     if ('publishes' in body) body.publishes = publishLib.normalize(body.publishes);
     if ('uses' in body) body.uses = depsLib.normalizeUses(body.uses);
@@ -851,10 +873,16 @@ app.post('/api/tasks', (req, res) => {
 app.patch('/api/tasks/:id', (req, res) => {
   const task = getTask(req.params.id);
   if (!task) return res.status(404).json({ error: 'not found' });
-  if (task.status === 'running' || task.status === 'stopping') {
-    // Only allow no-op / status moves are blocked while running
-    return res.status(409).json({ error: 'task is running' });
+  req.body = req.body || {}; // no JSON content type: Express 5 leaves body undefined
+  const unknown = unknownTaskKeys(req.body);
+  if (unknown) return res.status(400).json(unknown);
+  // A stopping card still has a live process (it can take seconds to exit and
+  // reap), so edits wait for Review. Saying "stopping" tells the caller to
+  // retry, where "running" read as if the stop had not landed.
+  if (task.status === 'stopping') {
+    return res.status(409).json({ error: 'card is stopping; edit it once it reaches Review' });
   }
+  if (task.status === 'running') return res.status(409).json({ error: 'task is running' });
   if ('status' in req.body && (req.body.status === 'running' || req.body.status === 'stopping')) {
     return res.status(400).json({ error: 'status cannot be set directly to running/stopping' });
   }
@@ -991,7 +1019,10 @@ app.get('/api/archive/:id', (req, res) => {
 app.post('/api/tasks/:id/run', (req, res) => {
   const task = getTask(req.params.id);
   if (!task) return res.status(404).json({ error: 'not found' });
-  if (runner.isRunning(task.id)) return res.status(409).json({ error: 'already running' });
+  if (runner.isRunning(task.id)) {
+    const error = task.status === 'stopping' ? 'card is still stopping; run it once it reaches Review' : 'already running';
+    return res.status(409).json({ error });
+  }
   res.json(runner.startTask(task.id));
 });
 
@@ -1163,6 +1194,28 @@ setInterval(() => {
   checkSchedules();
   runner.pumpQueue(); // safety sweep: catch any dep-freed card a pump missed
 }, 60 * 1000);
+
+// Registered after every route, so these only see what nothing else answered.
+// An unknown /api path gets JSON, not Express's HTML "Cannot GET".
+app.use('/api', (req, res) => res.status(404).json({ error: `no such API route: ${req.method} ${req.originalUrl.split('?')[0]}` }));
+
+// Express's default error page is HTML with a stack trace full of absolute
+// paths. A body that is not valid JSON (single backslashes in a Windows path
+// are the usual cause) landed there. Callers of /api expect JSON, and nobody
+// needs the stack: it goes to the log instead. Express knows this is an
+// error handler by its four parameters, so `next` stays even though unused.
+app.use((err, req, res, next) => {
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  let error;
+  if (err.type === 'entity.parse.failed') {
+    error = `request body is not valid JSON (${err.message}). In JSON a backslash must be doubled: "C:\\\\path"`;
+  } else if (status < 500 && err.expose) error = err.message;
+  else error = status < 500 ? 'bad request' : 'internal server error';
+  if (status >= 500) console.error(`${req.method} ${req.originalUrl}:`, err);
+  if (res.headersSent) return res.end();
+  if (req.path.startsWith('/api/')) return res.status(status).json({ error });
+  res.status(status).type('text/plain').send(error);
+});
 
 // The runner executes code: never bind beyond loopback without a token gate.
 if (HOST !== '127.0.0.1' && HOST !== 'localhost' && !auth.getToken()) {

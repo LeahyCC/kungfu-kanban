@@ -5,6 +5,21 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.35.0] - 2026-12-01
+
+### Added
+- Settings > Cards has a **Worktree folder** field. Left empty, worktrees still go inside each repo at `<repo>/.claude/worktrees/`, and the hint under the field now says so (#198).
+- Importing a worktree card that names no permission mode and would run in `acceptEdits` adds a warning to the error tracker. That mode stops at the first shell command, so the card would end in Review having done nothing useful. Write `permissions: auto` on coding cards (#198).
+
+### Changed
+- `POST /api/tasks` and `PATCH /api/tasks/:id` refuse unknown fields with a 400 that names them. `{"permissions": "auto"}` used to answer 200 and change nothing; now the error says to use `permissionMode` (#198).
+- A card that is stopping answers 409 with "card is stopping" to edits and runs, instead of "task is running" and "already running" (#198).
+- The Default permissions hint in Settings explains what `acceptEdits` blocks and suggests `auto` for coding cards. The kungfu-todo skill tells card authors the same (#198).
+
+### Fixed
+- A request body that is not valid JSON, such as a Windows path with single backslashes, got an HTML page with a stack trace full of local paths. Every `/api` error is now a short JSON `{ "error" }`, and an unknown `/api` route is a JSON 404 (#198).
+- "OAuth session expired" now trips the board-wide logged-out notice, so the queue pauses instead of failing every card in turn (#198).
+
 ## [1.34.0] - 2026-11-28
 
 ### Changed

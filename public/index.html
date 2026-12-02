@@ -439,6 +439,10 @@ The prompt: self-contained instructions for the executing agent.
           <label>Repos directory <span class="hint-inline">(scanned for the card repo picker)</span>
             <input name="reposDir" placeholder="/Users/you/Code" />
           </label>
+          <label title="Where worktree cards get their git worktree">Worktree folder
+            <input name="worktreeRoot" placeholder="~/Code/.worktrees" />
+          </label>
+          <p class="hint">Empty: each worktree goes inside its repo, at <span class="mono">&lt;repo&gt;/.claude/worktrees/kanban-&lt;id&gt;</span>. Set a folder to keep them out of your repos: a card then works in <span class="mono">&lt;folder&gt;/&lt;repo&gt;/kanban-&lt;id&gt;</span>.</p>
           <div class="row">
             <label title="What a card's 'default' model resolves to at launch — leave on 'default' to let the CLI pick">Default model
               <select name="defaultModel"></select>
@@ -450,7 +454,7 @@ The prompt: self-contained instructions for the executing agent.
           <label title="Permission mode for new cards and imports that don't set one themselves">Default permissions
             <select name="defaultPermissionMode"></select>
           </label>
-          <p class="hint">bypassPermissions = agents run <b>any</b> command without asking. Fine on a solo box you trust; think twice if card prompts can carry untrusted text.</p>
+          <p class="hint">acceptEdits (the built-in default) edits files but blocks shell commands such as tests or installs, and a card running on its own cannot ask, so it stops in Review. <b>auto</b> lets a safety check approve commands and is the usual pick for coding cards. bypassPermissions = agents run <b>any</b> command without asking. Fine on a solo box you trust; think twice if card prompts can carry untrusted text.</p>
           <label>Archive "done" cards after <span class="hint-inline">(days, 0 = never)</span>
             <input name="archiveDays" type="number" min="0" max="365" class="tiny" />
           </label>

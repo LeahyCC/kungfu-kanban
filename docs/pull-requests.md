@@ -28,7 +28,8 @@ still in the worktree, nothing is lost.
 **Where worktrees live.** By default the card runs `claude --worktree
 kanban-<id>`, which puts the worktree inside the repo at
 `<repo>/.claude/worktrees/kanban-<id>` (the flag takes a name, not a path). To
-keep them in one shared folder instead, set `worktreeRoot`:
+keep them in one shared folder instead, set **Worktree folder** in ⚙ Settings,
+or `worktreeRoot` over the API:
 
 ```bash
 curl -s -X PUT -H "Content-Type: application/json" \
