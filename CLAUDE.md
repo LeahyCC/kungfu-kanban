@@ -26,8 +26,14 @@ Conventions for coding sessions in this repo:
   those agents were mid-doing, so avoid restarting mid-run when you can wait.
   A hard kill (SIGKILL, crash) skips the handler; `lib/store.js`'s boot sweep
   applies the same error marker as a fallback.
+  On Windows there is no launchd: the board runs under
+  `scripts/windows/supervise.js` (see `docs/run-at-login.md`). Restart it with
+  `node scripts\windows\supervise.js --stop`, then the same command with no
+  flag. Its log is `data\server.log`.
 - **Verify against the real server**: `TOKEN=$(cat data/auth-token)` then curl
-  with `Authorization: Bearer $TOKEN`. The token gate reads per-request.
+  with `Authorization: Bearer $TOKEN`. The token gate reads per-request. With no
+  `data/auth-token` the gate is off and the board answers on loopback only, so
+  curl needs no header.
 - **The kungfu-todo skill is generated** by `lib/skill.js` — edit the template
   there, never the installed copy; reinstall via ⚙ Settings or
   `POST /api/skill/install`.

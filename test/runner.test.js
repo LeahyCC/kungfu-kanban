@@ -32,6 +32,20 @@ test('buildPrompt: foreground convention is appended to every prompt', () => {
   assert.match(out, /no `;` or `&&` chains, no redirects/);
 });
 
+// 2026-12-04: four cards did their work, then ended "Blocked on permission"
+// trying to Stop-Process a dev server the board reaps anyway.
+test('buildPrompt: worktree cards are told the board stops their servers', () => {
+  const out = buildPrompt({ prompt: 'do the thing', worktree: true });
+  assert.match(out, /Standing convention for servers you start/);
+  assert.match(out, /the board stops whatever is still running in this worktree/);
+  assert.match(out, /Never look processes up by name, port or command line to kill them/);
+});
+
+test('buildPrompt: a card in the user\'s own checkout gets no such promise (it is not reaped)', () => {
+  const out = buildPrompt({ prompt: 'do the thing', worktree: false });
+  assert.doesNotMatch(out, /servers you start/);
+});
+
 function withPlatform(value, fn) {
   const original = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { value });

@@ -5,6 +5,13 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.35.1] - 2026-12-07
+
+### Fixed
+- Merge cleanup no longer leaves the worktree folder behind when git cannot delete it. On Windows git gives up with "Filename too long" on a deep `node_modules` path, and six merged cards in a row kept their folders. Git has already dropped the worktree from its list by then, so the board deletes the folder itself and goes on to delete the branches. If git still lists the worktree, nothing is deleted and the failure is reported as before (#200).
+- Worktree cards are told that the board stops whatever is still running in their worktree when the run ends, and not to look processes up to kill them. Four cards had finished their work and then ended "Blocked on permission" trying to `Stop-Process` their own dev server (#200).
+- A failed push or commit now logs the end of the output, not the start. A pre-push hook that printed a lot before failing filled the 500 characters the log keeps, and the reason was cut off (#200).
+
 ## [1.35.0] - 2026-12-01
 
 ### Added

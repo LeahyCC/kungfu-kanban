@@ -66,8 +66,11 @@ card's PR via `gh`:
   keeps the local branch. The `worktree-kanban-<id>` branch the worktree started on goes too,
   when it has no commits beyond the base. If the folder survives the removal
   (Windows, with `node_modules` or `.next` briefly locked) and git no longer owns
-  it, the board deletes it. Any cleanup failure is logged on the card and in the
-  error tracker.
+  it, the board deletes it. The same goes when the removal itself fails but git
+  has already dropped the worktree from its list (Windows, "Filename too long"
+  on a deep `node_modules` path): the board deletes the folder and carries on
+  with the branches. If git still lists the worktree, the folder is left alone.
+  Any cleanup failure is logged on the card and in the error tracker.
 - **Closed without merge** → noted once on the card transcript.
 - **Conflicting** (main moved under the branch) → with auto-fix on (default), the
   board spawns a **fix card**: a fresh agent run _inside the original worktree_

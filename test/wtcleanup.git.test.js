@@ -111,6 +111,32 @@ test('a folder git leaves behind after remove (node_modules, .next) is deleted',
   assert.ok(r.removed.some((x) => /leftover folder/.test(x)));
 });
 
+// 2026-12-04: six merged cards kept their worktrees. git on Windows cannot
+// delete a path past 260 characters with core.longpaths off (its default), and
+// a pnpm node_modules goes well past that. core.longpaths is pinned off here so
+// a machine that has it on still takes the failing path on Windows. Elsewhere
+// git just removes the folder, and the same end state is checked.
+test('a worktree holding a path too long for git is still removed', async () => {
+  const { repo, wt } = repoWithCard('99999999');
+  git(repo, 'config', 'core.longpaths', 'false');
+  let deep = path.join(wt, 'node_modules');
+  for (let i = 0; i < 8; i++) deep = path.join(deep, `a-package-with-a-rather-long-name-${i}`);
+  fs.mkdirSync(deep, { recursive: true });
+  fs.writeFileSync(path.join(deep, 'index.js'), '');
+  assert.ok(deep.length > 300, `fixture path is ${deep.length} characters`);
+
+  const r = await cleanupMergedCard({ id: '99999999-1111', cwd: repo }, 'main', { findProcesses: async () => [], boardDir: TMP });
+
+  assert.deepEqual(r.problems, []);
+  assert.ok(!fs.existsSync(wt), 'worktree folder is gone');
+  assert.ok(!/99999999/.test(git(repo, 'worktree', 'list')), 'git no longer lists it');
+  assert.equal(git(repo, 'branch', '--list', 'feature/99999999').trim(), '', 'local branch deleted');
+  assert.equal(git(repo, 'branch', '--list', 'worktree-kanban-99999999').trim(), '', 'original branch deleted');
+  if (process.platform === 'win32') {
+    assert.ok(r.notes.some((n) => /Filename too long.*the board deleted it/.test(n)), `took the fallback: ${JSON.stringify(r.notes)}`);
+  }
+});
+
 // The real process finder: git prints H:/a/b, Windows command lines hold H:\a\b.
 test('defaultFindProcesses finds a process in the worktree whichever slashes git used', { timeout: 60_000 }, async () => {
   const { defaultFindProcesses } = require('../lib/wtcleanup');
