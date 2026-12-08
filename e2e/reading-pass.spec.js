@@ -227,6 +227,28 @@ describe('reading pass (real browser)', () => {
     } finally { await context.close(); }
   });
 
+  // Found while fixing the rest: a Worktree folder set through the API was
+  // wiped the next time Settings was saved from a page that had loaded before
+  // the change. The form filled from the page's old copy and Save sent it back.
+  test('desktop: Settings opens with what the server holds, so Save cannot undo a change made elsewhere', async () => {
+    const { context, page } = await open(DESKTOP);
+    const folder = path.join(os.tmpdir(), 'kfk-reading-worktrees');
+    try {
+      const put = await fetch(`${url}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ worktreeRoot: folder }) });
+      assert.equal(put.status, 200);
+      await page.locator('#settingsBtn').click();
+      await page.waitForSelector('#settingsBackdrop:not(.hidden)');
+      assert.equal(await page.locator('[name="worktreeRoot"]').inputValue(), path.normalize(folder), 'the form shows the value set after the page loaded');
+      await page.locator('#settingsForm button[type="submit"]').click();
+      await page.waitForSelector('#settingsBackdrop.hidden', { state: 'attached' });
+      const after = await (await fetch(`${url}/api/config`)).json();
+      assert.equal(after.settings.worktreeRoot, path.normalize(folder), 'Save kept it');
+    } finally {
+      await fetch(`${url}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ worktreeRoot: '' }) });
+      await context.close();
+    }
+  });
+
   // Finding 15: a filter with no match left five columns of dashes.
   test('desktop: a filter that matches nothing says so and can be cleared', async () => {
     const { context, page } = await open(DESKTOP);

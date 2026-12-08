@@ -428,8 +428,15 @@ export async function closeSettings(force = false) {
   if (settingsReturnFocus) { try { settingsReturnFocus.focus(); } catch {} settingsReturnFocus = null; }
 }
 
-export function openSettings() {
+export async function openSettings() {
   settingsReturnFocus = document.activeElement;
+  // Save sends every field, so the form has to start from what the server
+  // holds now. It used to fill from this page's copy: a tab opened before a
+  // setting was changed elsewhere (the API, another tab) wrote the old values
+  // back over it. That is how a Worktree folder set through the API vanished
+  // the next time Settings was saved.
+  const fresh = await api('/api/config', { quiet: true });
+  if (fresh && !fresh.error && fresh.settings) state.config = fresh;
   $('#logoutBtn').classList.toggle('hidden', !state.config.authGate);
   const f = $('#settingsForm');
   f.defaultCwd.value = state.config.settings.defaultCwd || '';

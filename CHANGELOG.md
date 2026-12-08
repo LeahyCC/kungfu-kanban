@@ -30,6 +30,7 @@ A reading pass. An audit walked five everyday tasks on a desktop and a phone and
 - On a phone, a blocked card opened a full-screen Sensei panel over the board on every load, and it said "watching" with the Sensei off. The panel opens only when you tap the chip, and says "off".
 - On a phone, **Create & run** was cut off below the edge of the new-card form. It is pinned to the bottom, full width.
 - Done cards showed four characters of their title ("Add…"). The title has the row to itself now, on two lines.
+- Settings opens with what the server holds now. It used to fill from the page's own copy, so saving from a tab that was opened before a setting changed elsewhere wrote the old values back. A Worktree folder set through the API was wiped that way.
 - A bad Worktree folder in Settings said "worktreeRoot must be an absolute path" and marked nothing. The message uses the field's label and the field is highlighted and focused.
 - Text that measured under 4.5:1 contrast: idle slots, Done titles, log timestamps, priority marks and the Sensei buttons on the light theme.
 - The log can be scrolled from the keyboard, the filter box shows when it has focus, and drawer buttons on a phone are 44px tall, up from 32.
