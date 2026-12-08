@@ -25,6 +25,6 @@ test('the settings form loads, snapshots and saves worktreeRoot', () => {
 });
 
 test('the permissions hint names auto for coding cards and says what acceptEdits blocks', () => {
-  assert.match(html, /acceptEdits \(the built-in default\) edits files but blocks shell commands/);
+  assert.match(html, /acceptEdits \(the built-in default\) blocks shell commands/);
   assert.match(html, /<b>auto<\/b>[^<]*usual pick for coding cards/);
 });

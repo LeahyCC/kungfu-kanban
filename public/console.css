@@ -971,6 +971,14 @@ button.primary:not(:disabled):active { transform: none; box-shadow: none; }
   #railHide::before { content: '‹'; font-size: 22px; color: var(--ink-900); }
   .rail-log, .rail-sec:has(#railAll) { display: none; }
   .rail-ask { margin-top: auto; }
+
+  /* The floating chip was see-through, so card text showed through it. */
+  #attnChip:not(.hidden) { background: color-mix(in oklch, var(--sensei) 16%, var(--paper-0)); }
+  /* Drawer buttons were 32px tall: under a thumb. */
+  .drawer-actions button, .notice-actions button { min-height: 44px; }
+  /* The main action first and full width, so it is never the one cut off. */
+  .composer #cmpCreate { order: -1; flex: 1 1 100%; min-height: 44px; }
+  .composer .cmp-actions button, .composer .cmp-tools button { min-height: 44px; }
 }
 
 @media (hover: none) {
@@ -992,3 +1000,145 @@ button.primary:not(:disabled):active { transform: none; box-shadow: none; }
     transform: translate(-50%, -50%);
   }
 }
+
+/* ============================================================
+   1.36.0 reading pass: less cut-off text, plainer states.
+   Kept in one block so the reasons stay next to the rules.
+   ============================================================ */
+
+/* A card title got two lines and 7 of 9 were cut; the spec line was cut on
+   every card. Three lines and a wrapping spec line cost a little height. */
+.card .title { -webkit-line-clamp: 3; }
+.card-spec { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Three groups all read "Contracts…": the name may take a second line. */
+.card-group-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Done rows: the title shared one line with the repo, the PR mark and the
+   delete button, and was left 38px ("Add…", "Corp…"). The title now has the
+   row to itself, on up to two lines, with the repo under it. */
+.done-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: start;
+}
+.done-row .done-check { grid-row: 1; padding-top: 2px; }
+.done-row .title { grid-column: 2; -webkit-line-clamp: 2; }
+.done-row .done-meta { grid-column: 2; grid-row: 2; }
+.done-row .card-run { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; }
+/* 0.6 opacity on ink-600 came to 3.65:1. The check mark already says done. */
+.card.done-card .title { opacity: 1; }
+
+/* Contrast: each of these measured under 4.5:1. */
+.idle-slot { color: var(--ink-400); }                 /* was #4A545A, 2.52:1 */
+.card-prio { color: var(--accent-ink); }              /* --accent fails on the light theme */
+.failed-card .card-kicker { color: var(--ink-600); }  /* ink-400 on the failed tint, 4.36:1 */
+
+/* The filter box dropped its outline and showed nothing in its place. */
+.filter-wrap:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.filter-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 0;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+
+/* ---- drawer: why a card stopped, and the report ---- */
+.drawer-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in oklch, var(--error) 45%, transparent);
+  border-left-width: 3px;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--error) 7%, transparent);
+}
+.notice-head { font-size: 13.5px; }
+.notice-why { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-600); }
+.notice-cmd, .sugg-cmd {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-600);
+}
+.notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.notice-hint { font-size: 12.5px; color: var(--ink-600); }
+/* Still there for the person who wants it, no longer the loudest thing. */
+button.danger-quiet { color: var(--error); border-color: transparent; background: transparent; }
+button.danger-quiet:hover { border-color: color-mix(in oklch, var(--error) 45%, transparent); }
+/* Delete keeps its distance from the buttons a person presses on purpose. */
+.drawer-actions .drawer-delete { margin-left: auto; }
+
+.drawer-report { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.drawer-report-body {
+  max-height: 38vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper-1);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.drawer-report-body p { margin: 0 0 6px; }
+.drawer-report-body p:last-child { margin-bottom: 0; }
+.drawer-report-body ul, .drawer-report-body ol { margin: 0 0 6px; padding-left: 20px; }
+.drawer-report-body h1, .drawer-report-body h2, .drawer-report-body h3, .drawer-report-body h4 { margin: 8px 0 4px; font-size: 1.05em; }
+.drawer-report-body code { font-family: var(--font-mono); font-size: 0.9em; background: var(--paper-2); padding: 1px 4px; border-radius: 3px; }
+/* Wraps, not scrolls: a sideways-scrolling block inside a scrolling box cannot be reached by keyboard. */
+.drawer-report-body pre { background: var(--paper-2); padding: 8px 10px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 6px; }
+.drawer-report-body pre code { background: none; padding: 0; }
+.drawer-report-body a { color: var(--accent-ink); }
+
+/* ---- new-card form ---- */
+#composerSlot, .composer { background: inherit; }
+.composer .cmp-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.composer .cmp-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-wash);
+  font-size: 12.5px;
+  color: var(--ink-900);
+}
+/* On a phone the form is taller than the screen and scrolls inside itself, so
+   Create & run was cut off at the bottom edge. Pinned like Settings' Save. */
+.composer .cmp-actions {
+  position: sticky;
+  bottom: -22px;
+  margin: 0 -22px -22px;
+  padding: 12px 22px 22px;
+  border-top: 1px solid var(--rule);
+  background: inherit;
+}
+
+/* ---- error tracker and Settings ---- */
+.err-history { margin-top: 8px; }
+.err-history summary { cursor: pointer; padding: 8px 4px; font-size: 12px; color: var(--ink-600); }
+input[aria-invalid='true'] { border-color: var(--error) !important; outline: 1px solid var(--error); }
+
+/* Three buttons in the 300px rail squeezed and clipped their own labels. */
+.sugg-actions { flex-wrap: wrap; }
+.sugg-actions button { white-space: nowrap; }
+/* The light theme's Sensei purple is dark, and the text on it was dark too. */
+[data-theme='light'] .autonomy-seg button.active,
+[data-theme='light'] .sensei-btn,
+[data-theme='light'] .sensei-rail .suggestion .primary { color: #fff; }

@@ -21,9 +21,12 @@
 - **A card keeps asking you to approve a command** — cards run headless, which
   has no approval prompt, so replying "yes" can't grant a tool permission. A
   card whose mode won't allow a command (often a build/test that needs to leave
-  the Bash sandbox) now lands **failed-in-review** with the reason. Raise the
-  card's **Permissions** (the drawer's `perms` select) to `bypassPermissions`,
-  or add an allow-rule in `.claude/settings.json`, then re-run.
+  the Bash sandbox) now lands **failed-in-review** with the reason at the top
+  of its drawer. If the work is otherwise done, press **Continue without it**:
+  the same session carries on and skips that command. To allow the command, add
+  an allow rule in `.claude/settings.json` or raise the card's **Permissions**
+  (the drawer's `perms` select; `auto` covers most build and test commands),
+  then re-run.
 
 ---
 

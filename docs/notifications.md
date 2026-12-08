@@ -34,8 +34,11 @@ base branch, PR-flow commit/push/create failures, PR conflicts past auto-fix,
 launch failures, Sensei action errors, and subscription-limit cooldowns.
 Repeats bump a counter instead of piling up rows, and entries auto-resolve
 when the thing they describe later succeeds. A red ⚠ chip in the header counts
-open entries; clicking it opens the tracker with per-entry ✓ resolve, links to
-the card/PR, and an **"Ask the Sensei to fix these"** button (that one works
+open entries; clicking it opens the tracker. Open entries come first. The same
+failure on several cards is one row with one ✓ resolve for all of them, and
+what is already resolved sits under a **History** fold. Each row links to its
+card or PR. **✓ Resolve all** is the main button while the Sensei is off;
+with it on, the main button is **"Ask the Sensei to fix these"** (that one works
 even with the Sensei switched off, since you asked for it — it comes back with
 suggestions to approve). The Sensei sees
 open entries every run and can `resolve_error` (mark one handled) or

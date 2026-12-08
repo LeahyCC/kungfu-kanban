@@ -176,7 +176,7 @@ export async function renderUsage() {
   }
   const cap = document.createElement('span');
   cap.className = 'footnote';
-  cap.textContent = 'all Claude Code on this Mac · rolling 5-hour window';
+  cap.textContent = 'all Claude Code on this computer · rolling 5-hour window';
   bd.appendChild(cap);
 }
 // don't burn refetches in background tabs; refresh on return instead

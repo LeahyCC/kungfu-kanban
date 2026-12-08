@@ -5,6 +5,35 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.36.0] - 2026-12-07
+
+A reading pass. An audit walked five everyday tasks on a desktop and a phone and found sixteen places where the board hid, cut off or mislabelled what you needed (#201).
+
+### Added
+- A card that stopped on a refused command says so at the top of its drawer, in a sentence, with the command. **Continue without it** resumes the same session and tells the agent to finish without that command. The permission mode does not change.
+- A finished card shows **The report**, the agent's closing message, above the log. In the log it sat above a dozen PR and cleanup lines.
+- A filter that matches nothing says "No cards match" and offers **Clear filter**.
+- The new-card form warns when a worktree card is set to `acceptEdits`, and **Use auto** fixes it in one click. Imports have warned about that pair since 1.35.0.
+- Off a Mac, Ctrl+` opens and closes the terminal. ⌘J had no key there.
+
+### Changed
+- The drawer has one main button and it is the card's next step: Run before a card has run, **Merge PR** on a reviewed card with green checks, **Done** on a reviewed card with no PR. Run on a finished card reads **Run again**.
+- Merging a PR with failing checks names them and asks again.
+- **Bypass & re-run** is still offered on a blocked card but is no longer the first or the loudest choice. The card's error text leads with the follow-up and no longer suggests `bypassPermissions`.
+- The **need you** chip always opens the list. On a wide screen the first click used to hide it.
+- The error tracker lists open entries first, folds the same failure on several cards into one row, and keeps resolved entries under **History**. **Resolve all** is the main button while the Sensei is off.
+- Card titles get three lines and the model line wraps. Group names get two lines. `WT` reads `WORKTREE`, `ctx 90%` reads `context 90% full`, and the folder chip shows the folder name on Windows too.
+- Key hints show Ctrl off a Mac. "this Mac" reads "this computer". The two Mac-only settings say so.
+- Three long hints are shorter: the error tracker's intro (60 words to 28) and both permission hints.
+
+### Fixed
+- On a phone, a blocked card opened a full-screen Sensei panel over the board on every load, and it said "watching" with the Sensei off. The panel opens only when you tap the chip, and says "off".
+- On a phone, **Create & run** was cut off below the edge of the new-card form. It is pinned to the bottom, full width.
+- Done cards showed four characters of their title ("Add…"). The title has the row to itself now, on two lines.
+- A bad Worktree folder in Settings said "worktreeRoot must be an absolute path" and marked nothing. The message uses the field's label and the field is highlighted and focused.
+- Text that measured under 4.5:1 contrast: idle slots, Done titles, log timestamps, priority marks and the Sensei buttons on the light theme.
+- The log can be scrolled from the keyboard, the filter box shows when it has focus, and drawer buttons on a phone are 44px tall, up from 32.
+
 ## [1.35.1] - 2026-12-07
 
 ### Fixed

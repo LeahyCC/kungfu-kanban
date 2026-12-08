@@ -1,6 +1,6 @@
 {
   "name": "kungfu-kanban",
-  "version": "1.35.1",
+  "version": "1.36.0",
   "private": true,
   "description": "Local kanban board that runs tasks through the Claude Code CLI on your subscription",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "start": "node server.js",
     "build:site": "node site/build.js",
     "test": "node --test --test-concurrency=1",
-    "test:layout": "node --test e2e/mobile-layout.spec.js",
+    "test:layout": "node --test e2e/mobile-layout.spec.js e2e/reading-pass.spec.js",
     "jev-report": "node scripts/jev-report.js",
     "flow-report": "node scripts/flow-report.js"
   },

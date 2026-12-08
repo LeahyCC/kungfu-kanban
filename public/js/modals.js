@@ -557,6 +557,16 @@ $('#settingsForm').addEventListener('submit', async (e) => {
       usageBudgetM: parseFloat(f.usageBudgetM.value) || 0,
     },
   });
+  // The server names the field in its message. Point at it too: the toast
+  // alone left the person hunting through four tabs for what was wrong.
+  const bad = r && r.error && /^Worktree folder/.test(r.error) ? f.worktreeRoot : null;
+  f.worktreeRoot.removeAttribute('aria-invalid');
+  if (bad) {
+    const tab = document.querySelector('.set-tab[data-pane="setCards"]');
+    if (tab) tab.click();
+    bad.setAttribute('aria-invalid', 'true');
+    bad.focus();
+  }
   if (!r || r.error) return;
   state.config.settings = r;
   applyTerminalSetting();

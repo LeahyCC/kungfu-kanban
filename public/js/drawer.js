@@ -175,6 +175,7 @@ export async function openDrawer(id) {
   const box = $('#transcript');
   box.innerHTML = '';
   box.classList.add('hidden');
+  renderDrawerReport(t, 0); // never show the last card's report while this one loads
 
   const pe = $('#promptEdit');
   pe.value = t.prompt || '';
@@ -217,6 +218,7 @@ export async function openDrawer(id) {
   for (const e of shown) box.appendChild(entryEl(e));
   syncOmittedHeader(box);
   box.classList.toggle('hidden', !box.children.length && !RUNNING_LIKE[task.status]);
+  renderDrawerReport(task, list.length);
   box.scrollTop = box.scrollHeight;
 }
 
@@ -337,21 +339,15 @@ export function renderDrawerMeta(t) {
   mkSel('effort', state.config.efforts, t.effort, 'effort');
   // Live too: a card blocked on permission is fixed by raising this, then re-running.
   mkSel('perms', state.config.permissionModes, t.permissionMode, 'permissionMode');
-  if (t.permissionBlocked && t.permissionBlocked.length) {
-    const bypass = document.createElement('button');
-    bypass.className = 'danger';
-    bypass.textContent = '⚡ Bypass & re-run';
-    bypass.title = `Blocked on: ${t.permissionBlocked.join(', ')}`;
-    bypass.addEventListener('click', (e) => withBusy(e.target, () => bypassAndRerun(t)));
-    box.appendChild(bypass);
-  }
+  renderDrawerNotice(t);
 
   // Chips carry the short form; the full value lives in the title tooltip. A
   // drawer full of absolute paths and session UUIDs wrapped to six rows of
   // shouting mono and buried the two chips that matter (CI, blocked deps).
   const bits = [];
-  const repo = String(t.cwd || '').replace(/\/+$/, '').split('/').pop();
-  bits.push({ text: `cwd: ${repo || t.cwd}`, title: t.cwd });
+  // Windows paths use backslashes; splitting on "/" alone left the whole path.
+  const repo = String(t.cwd || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop();
+  bits.push({ text: `folder: ${repo || t.cwd}`, title: t.cwd });
   if (t.prChecks) {
     const c = t.prChecks;
     bits.push(`CI: ${c.failing ? `✕ ${c.failing} failing — ${(c.failed || []).join(' · ')}` : c.pending ? `… ${c.pending} running` : c.noCi ? 'none on this repo' : c.passing ? `✓ ${c.passing} green` : '… waiting for checks'}${c.base ? ` · base ${c.base}` : ''}${c.wrongBase ? ` (card wants ${t.prBaseBranch})` : ''}`);
@@ -375,8 +371,8 @@ export function renderDrawerMeta(t) {
   }
   if (t.ctxTokens) {
     bits.push({
-      text: `ctx ${Math.round((t.ctxTokens / CTX_WINDOW) * 100)}%`,
-      title: `${fmtTok(t.ctxTokens)} of the ~${fmtTok(CTX_WINDOW)} context window`,
+      text: `context ${Math.round((t.ctxTokens / CTX_WINDOW) * 100)}% full`,
+      title: `How full the agent's context window got: ${fmtTok(t.ctxTokens)} of about ${fmtTok(CTX_WINDOW)}`,
     });
   }
   if (t.modelUsed && t.model !== 'default' && !t.modelUsed.includes(t.model)) bits.unshift(`ran on: ${t.modelUsed}`);
@@ -452,6 +448,64 @@ export function renderDrawerMeta(t) {
   }
 }
 
+// A card that stopped on a refused command. The reason used to be 85 words of
+// shell at the very end of the log, and the one button near the top was
+// Bypass. In practice these cards had finished their work and tripped on
+// cleanup, so the notice says what happened in a sentence and leads with the
+// choice that keeps the permission checks on.
+function renderDrawerNotice(t) {
+  const box = $('#drawerNotice');
+  if (!box) return;
+  const cmds = t.permissionBlocked || [];
+  const show = cmds.length > 0 && t.status === 'review';
+  box.classList.toggle('hidden', !show);
+  box.innerHTML = '';
+  if (!show) return;
+  const head = document.createElement('strong');
+  head.className = 'notice-head';
+  head.textContent = 'Stopped: a command was refused';
+  const why = document.createElement('p');
+  why.className = 'notice-why';
+  why.textContent = `The agent tried to run ${cmds.length > 1 ? `${cmds.length} commands` : 'a command'} that this card's permission mode (${t.permissionMode || 'acceptEdits'}) does not allow. The work it did before that is kept.`;
+  const cmd = document.createElement('code');
+  cmd.className = 'notice-cmd';
+  cmd.textContent = cmds[0];
+  cmd.title = cmds.join('\n');
+  const acts = document.createElement('div');
+  acts.className = 'notice-actions';
+  if (t.sessionId) {
+    const go = document.createElement('button');
+    go.className = 'primary';
+    go.textContent = 'Continue without it';
+    go.title = 'Resume the same session and tell the agent to skip the refused command and finish';
+    go.addEventListener('click', () => withBusy(go, () => continueWithout(t)));
+    acts.appendChild(go);
+  } else {
+    const hint = document.createElement('span');
+    hint.className = 'notice-hint';
+    hint.textContent = 'To allow it, raise Perms below and press Run.';
+    acts.appendChild(hint);
+  }
+  const bypass = document.createElement('button');
+  bypass.className = 'ghost danger-quiet';
+  bypass.textContent = '⚡ Bypass & re-run';
+  bypass.title = 'Start the card again with every permission check off';
+  bypass.addEventListener('click', () => withBusy(bypass, () => bypassAndRerun(t)));
+  acts.appendChild(bypass);
+  box.append(head, why, cmd, acts);
+}
+
+// The agent's closing report, pinned above the log. Only for a finished card
+// whose log is long enough to have buried it.
+const REPORT_MIN_ROWS = 6;
+function renderDrawerReport(task, rows) {
+  const box = $('#drawerReport');
+  if (!box) return;
+  const show = !!task.resultText && !RUNNING_LIKE[task.status] && rows >= REPORT_MIN_ROWS;
+  box.classList.toggle('hidden', !show);
+  $('#drawerReportBody').innerHTML = show ? mdToHtml(task.resultText) : '';
+}
+
 async function moveDrawerCard(t, to) {
   if (!to || to === t.status) return true;
   if (to === 'done' && !(await confirmDlg(`Mark "${t.title}" as Done? No run happens — the card just ships.`, { confirmLabel: '✓ Ship it' }))) {
@@ -496,9 +550,20 @@ function drawMergeBlock(t, blocking, merge, mk, box) {
 export function renderDrawerActions(t) {
   const canMerge = !RUNNING_LIKE[t.status] && !!t.prUrl && t.status !== 'done';
   const blocking = canMerge ? mergeBlock(t, state.contracts) : [];
-  const key = JSON.stringify([t.status, blocking]);
+  const failing = (t.prChecks && t.prChecks.failing) || 0;
+  const blocked = !!(t.permissionBlocked && t.permissionBlocked.length);
+  // One main button, and it is the next sensible step for the card's state.
+  // Run used to be the main button everywhere, including on a reviewed card
+  // with a green PR, where pressing it throws the finished work away.
+  const main = t.status !== 'review' ? 'run'
+    : blocked ? 'none' // the notice above carries the main button
+      : canMerge && !blocking.length && !failing ? 'merge'
+        : !t.prUrl && !t.error ? 'done'
+          : 'none';
+  const key = JSON.stringify([t.status, blocking, main, failing]);
   if (key === lastDrawerActionsKey) return; // e.g. Stop mid-click would eat the click
   lastDrawerActionsKey = key;
+  if (RUNNING_LIKE[t.status]) renderDrawerReport(t, 0); // a new run makes the old report stale
   const box = $('#drawerActions');
   box.innerHTML = '';
   const mk = (label, cls, title, fn) => {
@@ -518,19 +583,24 @@ export function renderDrawerActions(t) {
   if (RUNNING_LIKE[t.status]) {
     mk('⏹ Stop', 'danger', 'Stop the agent (SIGTERM; the partial transcript is kept)', () => api(`/api/tasks/${t.id}/stop`, { method: 'POST' }));
   } else {
-    mk('▶ Run', 'primary', 'Launch now — re-running clears the previous transcript and result', async () => {
+    const ran = t.status === 'review' || t.status === 'done';
+    mk(ran ? '↻ Run again' : '▶ Run', main === 'run' ? 'primary' : 'ghost', 'Launch now — re-running clears the previous transcript and result', async () => {
       if (t.resultText && !(await confirmDlg('Re-running clears the previous transcript and result. Continue?', { confirmLabel: '▶ Run' }))) return;
       notePark(await api(`/api/tasks/${t.id}/run`, { method: 'POST' }));
     });
     mk('Edit', 'ghost', 'Edit the card (prompt, model, schedule, …)', () => { closeDrawer(true); openModal(t); });
-    if (t.status === 'review') mk('✓ Done', '', 'Stamp it shipped — moves the card to Done', async () => {
+    if (t.status === 'review') mk('✓ Done', main === 'done' ? 'primary' : '', 'Stamp it shipped — moves the card to Done', async () => {
       if (!(await confirmDlg(`Approve "${t.title}" — stamp it Done?`, { confirmLabel: '✓ Approve' }))) return;
       await api(`/api/tasks/${t.id}`, { method: 'PATCH', body: { status: 'done' } });
       closeDrawer(true);
     });
     if (canMerge) {
-      const merge = mk('⇉ Merge PR', '', 'Merge the pull request on GitHub (merge commit) and stamp the card Done', async () => {
-        if (!(await confirmDlg(`Merge this PR?\n${t.prUrl}`, { confirmLabel: '⇉ Merge' }))) return;
+      const merge = mk('⇉ Merge PR', main === 'merge' ? 'primary' : '', 'Merge the pull request on GitHub (merge commit) and stamp the card Done', async () => {
+        // Red checks used to get the same question as green ones.
+        const red = failing
+          ? `\n\n${failing} check${failing > 1 ? 's are' : ' is'} failing: ${((t.prChecks && t.prChecks.failed) || []).join(', ') || 'see the PR'}.`
+          : '';
+        if (!(await confirmDlg(`Merge this PR?\n${t.prUrl}${red}`, { confirmLabel: failing ? '⇉ Merge anyway' : '⇉ Merge', danger: !!failing }))) return;
         const r = await api(`/api/tasks/${t.id}/pr`, { method: 'POST', body: { action: 'merge' }, quiet: true });
         // The contract list here can be a moment old. Retrying cannot lift that block.
         if (r.code === 'stale-contract') await alertDlg(r.error);
@@ -543,7 +613,7 @@ export function renderDrawerActions(t) {
         if (r.error) await alertDlg(`Close failed: ${r.error}`);
       });
     }
-    mk('Delete', 'danger', 'Delete the card and its transcript (does not touch git or PRs)', async () => {
+    mk('Delete', 'danger drawer-delete', 'Delete the card and its transcript (does not touch git or PRs)', async () => {
       if (!(await confirmDlg('Delete this card and its transcript?', { confirmLabel: 'Delete', danger: true }))) return;
       await api(`/api/tasks/${t.id}`, { method: 'DELETE' });
       closeDrawer(true);
@@ -637,6 +707,17 @@ export function entryEl(e) {
 // needed. Bypassing is a deliberate, human-initiated risk choice — it is
 // NOT clamped by the manager's permissionCeiling like manager-picked modes are.
 // Lives here (not the attention popup) so both callers import it downward.
+// The safe way past a refused command: same session, same permission mode,
+// one instruction. The server clears the block when the follow-up starts.
+const SKIP_REFUSED =
+  'The command you tried was refused, and it will stay refused. Do not try it again and do not look for '
+  + 'another way to do the same thing. Finish the task without it, then report what is done and what is left.';
+export async function continueWithout(t) {
+  const r = await api(`/api/tasks/${t.id}/followup`, { method: 'POST', body: { message: SKIP_REFUSED } });
+  if (r.error) return;
+  toast(`"${t.title}" is carrying on without that command.`, 'status');
+}
+
 export async function bypassAndRerun(t) {
   if (!(await confirmDlg(
     `Re-run "${t.title}" with bypassPermissions? It skips every permission prompt for this card.`,

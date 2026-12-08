@@ -10,7 +10,7 @@
  * order of the single file. Module scripts are deferred, so the DOM is ready. */
 
 import { state } from './js/state.js';
-import { $, debounce } from './js/util.js';
+import { $, debounce, IS_MAC, keyLabel } from './js/util.js';
 import { api } from './js/api.js';
 import { render, loadTasks, setFilter, invalidateBoard } from './js/board.js';
 import { closeDrawer } from './js/drawer.js';
@@ -28,8 +28,11 @@ const inTerminal = () => $('#termPanel').contains(document.activeElement);
 
 document.addEventListener('keydown', (e) => {
   // ⌘J toggles the terminal, the way it does in every editor. Meta only —
-  // Ctrl-J is a linefeed, and the shell has first claim on it.
-  if (e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'j') {
+  // Ctrl-J is a linefeed, and the shell has first claim on it. Windows and
+  // Linux have no ⌘, so there the toggle is Ctrl+` (VS Code's terminal key).
+  const macToggle = e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'j';
+  const pcToggle = e.ctrlKey && !e.metaKey && !e.altKey && e.key === '`';
+  if (macToggle || pcToggle) {
     e.preventDefault();
     toggleTerminal();
     return;
@@ -76,6 +79,20 @@ const applyFilter = debounce((v) => {
   render();
 }, 120);
 $('#filterInput').addEventListener('input', (e) => applyFilter(e.target.value.trim().toLowerCase()));
+$('#filterClear').addEventListener('click', () => {
+  $('#filterInput').value = '';
+  setFilter('');
+  render();
+  $('#filterInput').focus();
+});
+
+// ---------- keys and wording for the machine in front of the person ----------
+// The page was written on a Mac: ⌘K and ⌘J showed on Windows too. Runs once
+// over the static page; text made later calls keyLabel() itself.
+if (!IS_MAC) {
+  for (const el of document.querySelectorAll('kbd, .pal-hint')) el.textContent = keyLabel(el.textContent);
+  for (const el of document.querySelectorAll('[title]')) el.title = keyLabel(el.title);
+}
 
 // ---------- inline settings ----------
 async function saveParallel(n) {

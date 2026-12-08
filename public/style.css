@@ -1783,7 +1783,7 @@ a.err-card:hover { text-decoration: underline; }
   float: left;
   flex: none;
   margin-right: 8px;
-  color: #6E675C;
+  color: #8A8477; /* was #6E675C: 3.6:1 on the log's ground, under the 4.5:1 text needs */
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
   user-select: none;
