@@ -13,7 +13,7 @@
  * xterm.js is imported on demand, so a board that never opens the terminal
  * never downloads it. */
 
-import { $ } from './util.js';
+import { $, keyLabel } from './util.js';
 import { api, toast } from './api.js';
 import { state } from './state.js';
 
@@ -200,7 +200,7 @@ function attach(id) {
   };
   es.addEventListener('gone', () => {
     detach();
-    if (term) term.write('\r\n\x1b[38;5;245m[session no longer exists — ⌘J again for a new one]\x1b[0m\r\n');
+    if (term) term.write(`\r\n\x1b[38;5;245m[session no longer exists — ${keyLabel('⌘J')} again for a new one]\x1b[0m\r\n`);
     sessionId = null;
     renderTabs();
   });

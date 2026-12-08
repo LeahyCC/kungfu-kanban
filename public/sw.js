@@ -4,7 +4,7 @@
 // mid-load drop or deploy just keeps the old coherent set). /api/, /login,
 // /logout and non-GET requests are never intercepted — live data stays live,
 // SSE untouched.
-const VERSION = '2026-12-01.1'; // bump on every deploy that touches ASSETS
+const VERSION = '2026-12-07.1'; // bump on every deploy that touches ASSETS
 const SHELL = 'kk-shell-' + VERSION;
 const ASSETS = [
   '/',
@@ -27,6 +27,7 @@ const ASSETS = [
   '/js/modals.js',
   '/js/palette.js',
   '/js/sse.js',
+  '/js/errgroup.js',
   '/js/stale.js',
   '/js/state.js',
   '/js/term.js',

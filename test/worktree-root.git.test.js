@@ -139,5 +139,6 @@ test('normalizeWorktreeRoot: absolute or ~, empty clears, relative refused', () 
   assert.equal(runner.normalizeWorktreeRoot(''), '');
   assert.equal(runner.normalizeWorktreeRoot('~/dev/.worktrees'), path.join(os.homedir(), 'dev', '.worktrees'));
   assert.equal(runner.normalizeWorktreeRoot(path.join(TMP, 'x')), path.join(TMP, 'x'));
-  assert.throws(() => runner.normalizeWorktreeRoot('relative/dir'), /absolute path/);
+  // Shown to the person as is, so it uses the label from Settings, not the field name.
+  assert.throws(() => runner.normalizeWorktreeRoot('relative/dir'), /^Error: Worktree folder must be a full path/);
 });

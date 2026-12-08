@@ -428,8 +428,15 @@ export async function closeSettings(force = false) {
   if (settingsReturnFocus) { try { settingsReturnFocus.focus(); } catch {} settingsReturnFocus = null; }
 }
 
-export function openSettings() {
+export async function openSettings() {
   settingsReturnFocus = document.activeElement;
+  // Save sends every field, so the form has to start from what the server
+  // holds now. It used to fill from this page's copy: a tab opened before a
+  // setting was changed elsewhere (the API, another tab) wrote the old values
+  // back over it. That is how a Worktree folder set through the API vanished
+  // the next time Settings was saved.
+  const fresh = await api('/api/config', { quiet: true });
+  if (fresh && !fresh.error && fresh.settings) state.config = fresh;
   $('#logoutBtn').classList.toggle('hidden', !state.config.authGate);
   const f = $('#settingsForm');
   f.defaultCwd.value = state.config.settings.defaultCwd || '';
@@ -557,6 +564,16 @@ $('#settingsForm').addEventListener('submit', async (e) => {
       usageBudgetM: parseFloat(f.usageBudgetM.value) || 0,
     },
   });
+  // The server names the field in its message. Point at it too: the toast
+  // alone left the person hunting through four tabs for what was wrong.
+  const bad = r && r.error && /^Worktree folder/.test(r.error) ? f.worktreeRoot : null;
+  f.worktreeRoot.removeAttribute('aria-invalid');
+  if (bad) {
+    const tab = document.querySelector('.set-tab[data-pane="setCards"]');
+    if (tab) tab.click();
+    bad.setAttribute('aria-invalid', 'true');
+    bad.focus();
+  }
   if (!r || r.error) return;
   state.config.settings = r;
   applyTerminalSetting();

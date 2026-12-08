@@ -24,6 +24,11 @@ the token once — it's stored as a cookie for a year. Scripts/API calls can sen
 Safari → Share → **Add to Home Screen** — you get a standalone full-screen app
 with the helmet icon and night-dojo status bar.
 
+On a phone the board shows one column at a time. A card that needs you raises
+the **◆ need you** chip at the bottom of the screen; the Sensei panel fills the
+screen there, so it opens only when you tap the chip. In the new-card form,
+**Create & run** stays pinned to the bottom.
+
 - Token can also come from the `KFK_TOKEN` env var (overrides the file).
 - Rotate it by regenerating `data/auth-token` (old cookies stop working).
 - `tailscale serve` is tailnet-only. **Never** use `tailscale funnel` or a public

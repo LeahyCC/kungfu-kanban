@@ -63,7 +63,7 @@ function repoOf(t) {
 function specOf(t, isRunning) {
   const bits = [String(t.model || 'default').toUpperCase()];
   if (t.effort && t.effort !== 'default') bits.push(String(t.effort).toUpperCase());
-  if (t.worktree) bits.push('WT');
+  if (t.worktree) bits.push('WORKTREE');
   if (t.openPr) bits.push('PR');
   if (t.mcp) bits.push('MCP');
   if (!isRunning && t.stats && t.stats.turns) bits.push(`${t.stats.turns} TURNS`);
@@ -513,7 +513,12 @@ function patchCardEl(el, t, pass) {
     else if (c.noCi) meta.push('<span class="badge" title="No checks reported — this repo has no CI; review judges the diff alone">no CI</span>');
   }
   if (t.error && t.status !== 'done') {
-    const fail = t.error === 'Stopped by user' ? 'stopped' : String(t.error).slice(0, 80);
+    // A blocked card's error opens with 80 characters of shell command. Say
+    // what happened; the drawer has the command and the choices.
+    const blocked = t.permissionBlocked && t.permissionBlocked.length;
+    const fail = t.error === 'Stopped by user' ? 'stopped'
+      : blocked ? 'Stopped: a command was refused'
+        : String(t.error).slice(0, 80);
     meta.push(`<span class="failword">${esc(fail)}</span>`);
   }
 
@@ -983,6 +988,7 @@ export function render() {
   board.classList.toggle('is-empty', !state.tasks.length);
 
   if (!state.tasks.length) {
+    syncFilterNone(0);
     runReconcileJobs([{ container: board, targets: [emptyStateEl()] }], animateLeave);
     pruneCardNodes(new Set());
     pruneGroups(new Set());
@@ -1058,9 +1064,21 @@ export function render() {
   for (const col of COLUMNS) applyRoving(colNodes.get(col.key)); // after the moves
   pruneCardNodes(seenCards);
   pruneGroups(seenGroups);
+  syncFilterNone(seenCards.size);
   restoreFocus(focusInfo);
   playFlip(flipBefore, born);
   recordPerf(t0);
+}
+
+// A filter that matched nothing left five columns of dashes and no word on
+// why. Say so, and offer the way out.
+function syncFilterNone(shown) {
+  const box = $('#filterNone');
+  if (!box) return;
+  const none = !!filterText && shown === 0 && state.tasks.length > 0;
+  box.classList.toggle('hidden', !none);
+  const text = $('#filterNoneText');
+  if (none && text) text.textContent = `No cards match “${filterText}”.`;
 }
 
 // Cards not rendered this pass: filtered-out tasks keep their (detached) node

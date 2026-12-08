@@ -42,6 +42,7 @@
   <link rel="modulepreload" href="js/contracts.js" />
   <link rel="modulepreload" href="js/deps.js" />
   <link rel="modulepreload" href="js/drawer.js" />
+  <link rel="modulepreload" href="js/errgroup.js" />
   <link rel="modulepreload" href="js/manager.js" />
   <link rel="modulepreload" href="js/markdown.js" />
   <link rel="modulepreload" href="js/modals.js" />
@@ -71,7 +72,10 @@
       if (/^#[0-9a-f]{6}$/i.test(L.accent || '')) r.style.setProperty('--accent', L.accent);
       var rail = localStorage.getItem('kk-rail');
       var wide = matchMedia('(min-width: 1100px)').matches;
-      if (rail === '1' || (rail !== '0' && wide)) r.classList.add('kk-rail-on');
+      // On a phone the rail covers the whole board, so it never opens by
+      // itself there, not even when it was left open last time.
+      var phone = matchMedia('(max-width: 700px)').matches;
+      if (!phone && (rail === '1' || (rail !== '0' && wide))) r.classList.add('kk-rail-on');
     } catch (e) {}
   </script>
 </head>
@@ -96,7 +100,7 @@
         <span class="telem-v"><span id="countRunning">0</span>/<span id="parallelReadout">2</span></span>
         <span id="agentSlots" class="agent-slots" aria-hidden="true"></span>
       </div>
-      <span id="usageChip" class="telem usage-chip hidden" title="All Claude Code output tokens on this Mac in the rolling 5-hour limit window (board + terminal). Set a budget in Settings for a % meter. At 100% auto launches pause and resume as the window slides.">
+      <span id="usageChip" class="telem usage-chip hidden" title="All Claude Code output tokens on this computer in the rolling 5-hour limit window (board + terminal). Set a budget in Settings for a % meter. At 100% auto launches pause and resume as the window slides.">
         <span class="telem-k">5H WINDOW</span>
         <span id="usageChipText" class="telem-v"></span>
         <span class="meter" aria-hidden="true"><span id="usageMeter"></span></span>
@@ -111,7 +115,7 @@
       <span id="cooldownChip" class="cooldown-chip hidden" title="Subscription limits hit. Auto flow paused. Queued cards launch when it resets.">⏳ <span id="cooldownTimer">--:--</span> <button id="cooldownClear" class="chip-clear" title="Clear the cooldown only if the limit no longer applies. Queued cards launch immediately.">✕</button></span>
       <span id="modelChip" class="cooldown-chip model-chip hidden" title="Model capped or unavailable. Launches use the next model down until it resets.">⬇ <span id="modelChipText"></span></span>
       <span id="netChip" class="cooldown-chip net-chip hidden" role="status" title="No internet connection. Cards that die on it requeue and relaunch when it is back.">📡 offline</span>
-      <span id="cliAuthChip" class="cooldown-chip err-chip hidden" role="status" title="The Claude CLI on this Mac is logged out. Auto launches are paused. Run claude /login, then launch a card or send a follow-up.">🔐 logged out</span>
+      <span id="cliAuthChip" class="cooldown-chip err-chip hidden" role="status" title="The Claude CLI on this computer is logged out. Auto launches are paused. Run claude /login, then launch a card or send a follow-up.">🔐 logged out</span>
       <span id="sseChip" class="cooldown-chip hidden" role="status" title="Live connection to the server lost. Reconnecting. The board may be stale until it is back.">⚡ reconnecting…</span>
       <span class="status-chip phone-count" title="Backlog + Queued"><span class="belt-dot belt-todo"></span><span id="countBacklog" class="status-count">0</span><span class="sr-only">cards in Backlog or Queued</span></span>
       <span class="status-chip phone-count" title="Review"><span class="belt-dot belt-review"></span><span id="countReview" class="status-count">0</span><span class="sr-only">cards in Review</span></span>
@@ -119,7 +123,7 @@
     </div>
     <div class="header-actions">
       <button id="paletteBtn" class="icon-btn palette-btn" title="Search or run a command" aria-label="Search or run a command"><span aria-hidden="true">⌕</span><kbd>⌘K</kbd></button>
-      <button id="termToggle" class="icon-btn" title="A real shell on this Mac (⌘J)" aria-label="Terminal">▸_</button>
+      <button id="termToggle" class="icon-btn" title="A real shell on this computer (⌘J)" aria-label="Terminal">▸_</button>
       <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
       <button id="themeToggle" class="theme-toggle icon-btn" title="Day / night" aria-label="Toggle theme" aria-pressed="false">◐</button>
       <button id="newCardsBtn" class="primary" title="Describe the work and run it, sharpen the wording, or hand it to the Sensei to split into cards">＋ New cards <kbd>N</kbd></button>
@@ -145,6 +149,11 @@
           </div>
         </div>
         <button type="button" id="railToggle" class="rail-toggle"><span class="sensei-mark">◆</span> <span id="railLabel">Show Sensei</span></button>
+      </div>
+
+      <div id="filterNone" class="filter-none hidden" role="status">
+        <span id="filterNoneText"></span>
+        <button type="button" id="filterClear" class="ghost mini">Clear filter</button>
       </div>
 
       <main id="boardMain">
@@ -300,7 +309,7 @@
         <label>Working directory
           <div class="cwd-row">
             <select id="repoSelect"><option value="">repo…</option></select>
-            <input name="cwd" placeholder="/Users/you/project" />
+            <input name="cwd" placeholder="full path to the project folder" />
           </div>
         </label>
         <div class="row">
@@ -314,7 +323,7 @@
             <select name="permissionMode"></select>
           </label>
         </div>
-        <p class="hint">acceptEdits: edit files freely (default) · plan: read-only planning · <b>dontAsk / bypassPermissions: no guardrails at all — the agent runs anything without asking. Use with care.</b></p>
+        <p class="hint">auto: a safety check approves commands (usual for coding) · acceptEdits: edits files, blocks shell commands · plan: read only · <b>dontAsk / bypassPermissions: runs anything without asking.</b></p>
         <div class="row">
           <label title="Run the card through one of your custom agents from ~/.claude/agents">Agent
             <select name="agent"><option value="">(none)</option></select>
@@ -434,10 +443,10 @@ The prompt: self-contained instructions for the executing agent.
         <!-- Cards: what a new card gets by default -->
         <div id="setCards" class="set-pane" role="tabpanel">
           <label title="Pre-filled as the working directory on new cards">Default working directory
-            <input name="defaultCwd" placeholder="/Users/you/project" />
+            <input name="defaultCwd" placeholder="full path to the project folder" />
           </label>
           <label>Repos directory <span class="hint-inline">(scanned for the card repo picker)</span>
-            <input name="reposDir" placeholder="/Users/you/Code" />
+            <input name="reposDir" placeholder="full path to the folder your repos live in" />
           </label>
           <label title="Where worktree cards get their git worktree">Worktree folder
             <input name="worktreeRoot" placeholder="~/Code/.worktrees" />
@@ -454,7 +463,7 @@ The prompt: self-contained instructions for the executing agent.
           <label title="Permission mode for new cards and imports that don't set one themselves">Default permissions
             <select name="defaultPermissionMode"></select>
           </label>
-          <p class="hint">acceptEdits (the built-in default) edits files but blocks shell commands such as tests or installs, and a card running on its own cannot ask, so it stops in Review. <b>auto</b> lets a safety check approve commands and is the usual pick for coding cards. bypassPermissions = agents run <b>any</b> command without asking. Fine on a solo box you trust; think twice if card prompts can carry untrusted text.</p>
+          <p class="hint"><b>auto</b> is the usual pick for coding cards: a safety check approves commands. acceptEdits (the built-in default) blocks shell commands, so a card stops in Review. bypassPermissions runs <b>any</b> command without asking.</p>
           <label>Archive "done" cards after <span class="hint-inline">(days, 0 = never)</span>
             <input name="archiveDays" type="number" min="0" max="365" class="tiny" />
           </label>
@@ -496,8 +505,8 @@ The prompt: self-contained instructions for the executing agent.
           <label>ntfy topic <span class="hint-inline">(push to your phone via ntfy.sh — empty = off)</span>
             <input name="ntfyTopic" placeholder="my-secret-kanban-topic" />
           </label>
-          <label class="check-row"><input type="checkbox" name="notifyMac" /> macOS notifications</label>
-          <label class="check-row" title="Holds caffeinate power assertions while agents work — running cards, Sensei reviews, PR pushes, and subscription cooldowns with queued cards — so the Mac can't idle-sleep mid-flow. The display may still turn off, and a closed lid on battery still sleeps"><input type="checkbox" name="keepAwake" /> keep Mac awake while cards run</label>
+          <label class="check-row"><input type="checkbox" name="notifyMac" /> desktop notifications <span class="hint-inline">(Mac only)</span></label>
+          <label class="check-row" title="Holds caffeinate power assertions while agents work — running cards, Sensei reviews, PR pushes, and subscription cooldowns with queued cards — so the Mac can't idle-sleep mid-flow. The display may still turn off, and a closed lid on battery still sleeps"><input type="checkbox" name="keepAwake" /> keep the computer awake while cards run <span class="hint-inline">(Mac only)</span></label>
           <div class="skill-install-row">
             <button type="button" id="notifyTestBtn" class="ghost">🔔 Test notification</button>
           </div>
@@ -513,7 +522,7 @@ The prompt: self-contained instructions for the executing agent.
           <label class="check-row" title="After a PR merges: stop processes still running in the card's worktree, remove the worktree, and delete its local and remote branch."><input type="checkbox" name="cleanupOnMerge" /> clean up worktree and branches after merge</label>
           <p class="hint">Merged PRs ship their card automatically. These two decide whether a red or conflicted PR gets an agent sent at it, or just waits for you.</p>
           <label class="check-row" title="Every opened PR gets a '🥋 Opened by Kungfu Kanban' footer by default. It's already skipped for any repo whose CONTRIBUTING.md forbids tool/AI attribution — turn this off to drop it everywhere, regardless of what CONTRIBUTING.md says."><input type="checkbox" name="prFooter" /> credit Kungfu Kanban in opened PRs</label>
-          <label class="check-row" title="The ▸_ Terminal panel: a real shell on this Mac, running your $SHELL with ~/.zshrc. Anyone who can reach the board with the token gets it — turn it off if that's not what you want."><input type="checkbox" name="terminal" /> built-in terminal (⌘J)</label>
+          <label class="check-row" title="The ▸_ Terminal panel: a real shell on this computer, running your $SHELL with ~/.zshrc. Anyone who can reach the board with the token gets it — turn it off if that's not what you want."><input type="checkbox" name="terminal" /> built-in terminal (⌘J)</label>
           <label title="Personal skills in ~/.claude/skills, installed and kept current automatically at server start; the button is a manual repair hatch. kungfu-todo: say 'create a kungfu todo for…' in any Claude Code session. ponytail: the lazy-senior-dev discipline. humanizer: strips AI writing tells from prose (both ship with the board, auto-selected on new cards).">Claude Code skills <span class="hint-inline">(auto-installed at boot)</span></label>
           <div class="skill-install-row">
             <span id="skillStatus" class="footnote">checking…</span>
@@ -534,7 +543,7 @@ The prompt: self-contained instructions for the executing agent.
   <div id="errorsBackdrop" class="backdrop hidden">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="errorsTitle">
       <h2 id="errorsTitle">Error tracker</h2>
-      <p class="hint">Every operational error or block lands here on its own — permission stops, PRs opened against the wrong base branch, PR-flow and launch failures, Sensei stumbles, subscription limits. Entries resolve themselves when the underlying run or PR later succeeds. The Sensei fixes the rest on request — <b>operations only, never your code</b> (failing tests stay with the card's normal review flow).</p>
+      <p class="hint">Blocks and failures land here on their own, and clear themselves when the run or PR later succeeds. The Sensei can fix operations on request, <b>never your code</b>.</p>
       <div id="errList" class="err-list slab"></div>
       <div class="modal-actions">
         <button type="button" id="errAskSenseiBtn" class="primary" title="One Sensei run on your subscription: it walks the open entries — raises permissions, retargets wrong-base PRs, re-runs what stalled — and marks what it handled resolved">🥋 Ask the Sensei to fix these</button>
@@ -576,15 +585,23 @@ The prompt: self-contained instructions for the executing agent.
       <div id="drawerKicker" class="drawer-kicker"></div>
       <h2 id="drawerTitle"></h2>
     </div>
+    <!-- Why a card stopped and what to do next, in plain words, above everything else -->
+    <div id="drawerNotice" class="drawer-notice hidden" role="status"></div>
     <div id="drawerMeta" class="drawer-meta"></div>
     <div id="drawerActions" class="drawer-actions"></div>
     <div class="drawer-prompt">
       <span class="field-label">The work
         <button type="button" id="promptSaveBtn" class="ghost mini hidden" title="Save the edited prompt — used on the next run or retry">save</button>
       </span>
-      <textarea id="promptEdit" rows="4" title="The prompt the agent receives — edit it right here"></textarea>
+      <textarea id="promptEdit" rows="4" aria-label="The work: the prompt the agent receives" title="The prompt the agent receives — edit it right here"></textarea>
     </div>
-    <div id="transcript" class="transcript slab"></div>
+    <!-- The agent's own closing report. In the log it sits above the PR and
+         cleanup lines that follow it, so a long run buried it. -->
+    <section id="drawerReport" class="drawer-report hidden" aria-labelledby="drawerReportLabel">
+      <span id="drawerReportLabel" class="field-label">The report</span>
+      <div id="drawerReportBody" class="drawer-report-body md" tabindex="0"></div>
+    </section>
+    <div id="transcript" class="transcript slab" tabindex="0" aria-label="Run log"></div>
     <!-- This card's own shell, in its worktree. Hidden until ▸_ Terminal;
          the session lives on the server, so closing the card doesn't end it. -->
     <section id="drawerTerm" class="drawer-term hidden" aria-label="Card terminal">

@@ -78,15 +78,21 @@ function buildComposer() {
       <label class="cmp-check" title="Run in an isolated git worktree and open a PR when it finishes">
         <input type="checkbox" id="cmpWorktree" /> worktree + PR</label>
     </div>
-    <div class="cmp-actions">
+    <p class="cmp-hint hidden" id="cmpPermHint" role="status">
+      <span>acceptEdits stops at the first shell command, so a coding card ends in Review with nothing run.</span>
+      <button type="button" id="cmpUseAuto" class="ghost mini">Use auto</button>
+    </p>
+    <div class="cmp-tools">
       <button type="button" id="cmpImprove" class="ghost"
         title="Rewrite what's in the box: sharper, self-contained, with acceptance criteria. Changes the text only — nothing is created.">✨ Improve prompt</button>
       <button type="button" id="cmpDraft" class="ghost"
         title="Hand it to the Sensei to break into several cards with dependencies">⇪ Split into cards</button>
-      <span class="cmp-spacer"></span>
+    </div>
+    <div class="cmp-actions">
       <button type="button" id="cmpCancel" class="ghost" title="Close without creating anything">Cancel</button>
-      <button type="button" id="cmpCreate" class="primary" title="Create the card and start it now">▶ Create &amp; run</button>
+      <span class="cmp-spacer"></span>
       <button type="button" id="cmpQueue" class="ghost" title="Create it in Backlog — nothing runs until you launch it">＋ Add to backlog</button>
+      <button type="button" id="cmpCreate" class="primary" title="Create the card and start it now">▶ Create &amp; run</button>
     </div>
     <p class="cmp-undo footnote hidden" id="cmpUndo"></p>`;
   return el;
@@ -102,7 +108,7 @@ function mountComposer() {
   const none = document.createElement('option');
   none.value = cfg.settings && cfg.settings.defaultCwd ? cfg.settings.defaultCwd : '';
   none.textContent = cfg.settings && cfg.settings.defaultCwd
-    ? `default (${cfg.settings.defaultCwd.split('/').pop()})`
+    ? `default (${cfg.settings.defaultCwd.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop()})` // Windows paths too
     : '(no project)';
   repoSel.appendChild(none);
   for (const r of repos) {
@@ -127,8 +133,14 @@ function mountComposer() {
   $('#cmpWorktree').checked = prefs.worktree !== false && !!prefs.worktree;
 
   for (const id of ['#cmpRepo', '#cmpModel', '#cmpEffort', '#cmpPerm', '#cmpWorktree']) {
-    $(id).addEventListener('change', () => savePrefs(currentPrefs()));
+    $(id).addEventListener('change', () => { savePrefs(currentPrefs()); syncPermHint(); });
   }
+  $('#cmpUseAuto').addEventListener('click', () => {
+    $('#cmpPerm').value = 'auto';
+    savePrefs(currentPrefs());
+    syncPermHint();
+  });
+  syncPermHint();
   $('#cmpImprove').addEventListener('click', (e) => withBusy(e.target, improve));
   $('#cmpDraft').addEventListener('click', handOffToImport);
   $('#cmpCancel').addEventListener('click', () => closeComposer());
@@ -138,6 +150,16 @@ function mountComposer() {
   $('#cmpPrompt').addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('#cmpCreate').click(); }
   });
+}
+
+// A worktree card is a coding card, and acceptEdits blocks every shell command
+// on a card that cannot ask. Imports warn about this pair since 1.35.0; the
+// form made the same card without a word.
+function syncPermHint() {
+  const risky = $('#cmpWorktree').checked && $('#cmpPerm').value === 'acceptEdits';
+  const canAuto = [...$('#cmpPerm').options].some((o) => o.value === 'auto');
+  $('#cmpPermHint').classList.toggle('hidden', !risky);
+  $('#cmpUseAuto').classList.toggle('hidden', !canAuto);
 }
 
 // Rewrite the text in place. The previous version stays one click away —

@@ -125,3 +125,12 @@ export function announce(msg) {
   liveRegion.textContent = '';
   liveRegion.textContent = msg; // clear-then-set so a repeated message re-announces
 }
+
+// Key hints for the browser in front of the person. A Mac gets ⌘; anything
+// else gets Ctrl, and Ctrl+` for the terminal (it has no ⌘J to press).
+export const IS_MAC = typeof navigator !== 'undefined'
+  && /Mac|iPhone|iPad/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
+export function keyLabel(text) {
+  if (IS_MAC) return text;
+  return String(text).replace(/⌘J/g, 'Ctrl+`').replace(/⌘↵/g, 'Ctrl+Enter').replace(/⌘/g, 'Ctrl ');
+}

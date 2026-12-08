@@ -5,10 +5,11 @@
 import { state } from './state.js';
 import { $, nearBottom, fmtLogTs, fillSelect, announce } from './util.js';
 import { api, confirmDlg, withBusy, toast } from './api.js';
-import { openDrawer, bypassAndRerun } from './drawer.js';
+import { openDrawer, bypassAndRerun, continueWithout } from './drawer.js';
 import { loadTasks } from './board.js';
 import { loadArchive } from './archive.js';
 import { loadContracts } from './contracts.js';
+import { groupErrors } from './errgroup.js';
 
 // ---------- tabs ----------
 const TABS = [
@@ -176,6 +177,11 @@ const AUTONOMY_NOTE = {
   auto: 'Acting within the guardrails you set.',
 };
 
+// Same breakpoint as the phone layout in console.css.
+function phoneWidth() {
+  return typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
+}
+
 export function railOn() {
   return document.documentElement.classList.contains('kk-rail-on');
 }
@@ -197,9 +203,10 @@ function syncRail(c) {
   if (rc) rc.textContent = String(count);
   if (c) {
     const watch = $('#railWatch');
-    if (watch) watch.textContent = `watching · ${c.model || 'default'}/${c.effort || 'default'}`;
+    // "watching" while the Sensei was switched off read as if it were about to act.
+    if (watch) watch.textContent = c.enabled ? `watching · ${c.model || 'default'}/${c.effort || 'default'}` : 'off';
     const note = $('#railNote');
-    if (note) note.textContent = AUTONOMY_NOTE[c.autonomy] || '';
+    if (note) note.textContent = c.enabled ? (AUTONOMY_NOTE[c.autonomy] || '') : 'The Sensei is off. Cards that need you still show here.';
     for (const b of document.querySelectorAll('#railAutonomy button')) {
       b.classList.toggle('active', b.dataset.level === c.autonomy);
     }
@@ -351,70 +358,106 @@ function renderErrList() {
     box.innerHTML = '<div class="empty-col">no errors logged — the dojo is at peace 🧘</div>';
     return;
   }
-  for (const e of errList) {
-    const row = document.createElement('div');
-    row.className = `err-row${e.resolved ? ' resolved' : ''}`;
-    const head = document.createElement('div');
-    head.className = 'err-head';
-    const kind = document.createElement('span');
-    kind.className = 'badge err-kind';
-    kind.textContent = e.kind;
-    const when = document.createElement('span');
-    when.className = 'err-when';
-    when.textContent = fmtLogTs(e.lastAt || e.ts) + (e.count > 1 ? ` · ×${e.count}` : '');
-    head.append(kind, when);
-    if (e.taskTitle) {
-      const card = document.createElement(e.taskId && state.tasks.some((t) => t.id === e.taskId) ? 'a' : 'span');
-      card.className = 'err-card';
-      card.textContent = e.taskTitle;
-      if (card.tagName === 'A') {
-        card.href = '#';
-        card.title = 'Open this card';
-        card.addEventListener('click', (ev) => { ev.preventDefault(); closeErrors(); openDrawer(e.taskId); });
-      }
-      head.append(card);
-    }
-    if (e.resolved) {
-      const by = document.createElement('span');
-      by.className = 'err-resolved-by';
-      by.textContent = `✓ resolved${e.resolvedBy ? ` · ${e.resolvedBy}` : ''}`;
-      head.append(by);
-    } else {
-      const ok = document.createElement('button');
-      ok.className = 'ghost mini err-resolve';
-      ok.textContent = '✓ resolve';
-      ok.title = 'Mark handled — it stays in the history below for two weeks';
-      ok.addEventListener('click', () => withBusy(ok, async () => {
-        await api(`/api/errors/${e.id}/resolve`, { method: 'POST' });
-        await loadErrors();
-      }));
-      head.append(ok);
-    }
-    const text = document.createElement('div');
-    text.className = 'err-text';
-    text.textContent = e.text;
-    row.append(head, text);
-    if (e.detail && e.detail !== e.text) {
-      const detail = document.createElement('div');
-      detail.className = 'err-detail';
-      if (/^https:\/\/\S+$/.test(e.detail)) {
-        const a = document.createElement('a');
-        a.href = e.detail;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.textContent = e.detail;
-        detail.appendChild(a);
-      } else {
-        detail.textContent = e.detail;
-      }
-      row.append(detail);
-    }
-    box.appendChild(row);
+  // Open entries first, with the same failure on several cards folded into one
+  // row: six "Filename too long" rows used to need six clicks. What is already
+  // resolved sits behind a History fold, out of the way.
+  const open = errList.filter((e) => !e.resolved);
+  const done = errList.filter((e) => e.resolved);
+  if (!open.length) {
+    const calm = document.createElement('div');
+    calm.className = 'empty-col';
+    calm.textContent = 'Nothing open.';
+    box.appendChild(calm);
   }
+  for (const g of groupErrors(open)) box.appendChild(errRow(g[0], g));
+  if (done.length) {
+    const hist = document.createElement('details');
+    hist.className = 'err-history';
+    const sum = document.createElement('summary');
+    sum.textContent = `History (${done.length} resolved)`;
+    hist.appendChild(sum);
+    for (const e of done) hist.appendChild(errRow(e, [e]));
+    box.appendChild(hist);
+  }
+}
+
+// One row for `e`, standing in for every entry in `group`.
+function errRow(e, group) {
+  const row = document.createElement('div');
+  row.className = `err-row${e.resolved ? ' resolved' : ''}`;
+  const head = document.createElement('div');
+  head.className = 'err-head';
+  const kind = document.createElement('span');
+  kind.className = 'badge err-kind';
+  kind.textContent = e.kind;
+  const when = document.createElement('span');
+  when.className = 'err-when';
+  when.textContent = fmtLogTs(e.lastAt || e.ts) + (e.count > 1 ? ` · ×${e.count}` : '');
+  head.append(kind, when);
+  if (group.length > 1) {
+    const many = document.createElement('span');
+    many.className = 'err-card';
+    many.textContent = `${group.length} cards`;
+    many.title = group.map((x) => x.taskTitle).filter(Boolean).join('\n');
+    head.append(many);
+  } else if (e.taskTitle) {
+    const card = document.createElement(e.taskId && state.tasks.some((t) => t.id === e.taskId) ? 'a' : 'span');
+    card.className = 'err-card';
+    card.textContent = e.taskTitle;
+    if (card.tagName === 'A') {
+      card.href = '#';
+      card.title = 'Open this card';
+      card.addEventListener('click', (ev) => { ev.preventDefault(); closeErrors(); openDrawer(e.taskId); });
+    }
+    head.append(card);
+  }
+  if (e.resolved) {
+    const by = document.createElement('span');
+    by.className = 'err-resolved-by';
+    by.textContent = `✓ resolved${e.resolvedBy ? ` · ${e.resolvedBy}` : ''}`;
+    head.append(by);
+  } else {
+    const ok = document.createElement('button');
+    ok.className = 'ghost mini err-resolve';
+    ok.textContent = group.length > 1 ? `✓ resolve ${group.length}` : '✓ resolve';
+    ok.title = 'Mark handled — it stays in the history below for two weeks';
+    ok.addEventListener('click', () => withBusy(ok, async () => {
+      for (const x of group) await api(`/api/errors/${x.id}/resolve`, { method: 'POST' });
+      await loadErrors();
+    }));
+    head.append(ok);
+  }
+  const text = document.createElement('div');
+  text.className = 'err-text';
+  text.textContent = e.text;
+  row.append(head, text);
+  // The detail often repeats the command the text already ends with.
+  const repeats = e.detail && String(e.text || '').includes(String(e.detail).slice(0, 60));
+  if (e.detail && e.detail !== e.text && !repeats && group.length === 1) {
+    const detail = document.createElement('div');
+    detail.className = 'err-detail';
+    if (/^https:\/\/\S+$/.test(e.detail)) {
+      const a = document.createElement('a');
+      a.href = e.detail;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = e.detail;
+      detail.appendChild(a);
+    } else {
+      detail.textContent = e.detail;
+    }
+    row.append(detail);
+  }
+  return row;
 }
 
 function openErrors() {
   errReturnFocus = document.activeElement;
+  // Asking the Sensei costs a run. It is the main button only when the Sensei
+  // is switched on; otherwise clearing the list is.
+  const on = !!(state.mgrState && state.mgrState.config && state.mgrState.config.enabled);
+  $('#errAskSenseiBtn').className = on ? 'primary' : 'ghost';
+  $('#errResolveAllBtn').className = on ? 'ghost' : 'primary';
   renderErrList(); // last known state immediately…
   $('#errorsBackdrop').classList.remove('hidden');
   loadErrors(); // …then the fresh list
@@ -462,21 +505,36 @@ function blockedCard(t) {
   div.className = 'suggestion';
   const head = document.createElement('div');
   head.className = 'sugg-head';
-  head.textContent = `Permission-blocked: "${t.title}"`;
+  head.textContent = `A command was refused: "${t.title}"`;
   const why = document.createElement('div');
-  why.className = 'sugg-why';
+  why.className = 'sugg-why sugg-cmd';
+  // The raw command is a paragraph of shell. CSS clips it to two lines; the
+  // tooltip and the card itself carry the rest.
   why.textContent = (t.permissionBlocked || []).join(', ');
+  why.title = why.textContent;
   const actions = document.createElement('div');
   actions.className = 'sugg-actions';
   const open = document.createElement('button');
   open.className = 'ghost';
   open.textContent = 'Open card';
-  open.addEventListener('click', () => { closeAttn(); openDrawer(t.id); });
+  open.addEventListener('click', () => { closeAttn(); if (phoneWidth()) setRail(false); openDrawer(t.id); });
+  actions.append(open);
+  // Bypass used to be the only fix on offer. Most blocked cards had finished
+  // their work and tripped on cleanup, so the safe choice comes first.
+  if (t.sessionId) {
+    const go = document.createElement('button');
+    go.className = 'primary';
+    go.textContent = 'Continue without it';
+    go.title = 'Resume the same session and tell the agent to skip the refused command and finish';
+    go.addEventListener('click', (e) => withBusy(e.target, () => continueWithout(t)));
+    actions.append(go);
+  }
   const bypass = document.createElement('button');
-  bypass.className = 'danger';
+  bypass.className = 'ghost danger-quiet';
   bypass.textContent = '⚡ Bypass & re-run';
+  bypass.title = 'Start the card again with every permission check off';
   bypass.addEventListener('click', (e) => withBusy(e.target, () => bypassAndRerun(t)));
-  actions.append(open, bypass);
+  actions.append(bypass);
   div.append(head, why, actions);
   return div;
 }
@@ -530,7 +588,9 @@ export function renderAttn() {
     // never steal focus out of a text field (e.g. mid-typing in the filter)
     const ae = document.activeElement;
     const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
-    if (typing) announce(`${count} item${count > 1 ? 's' : ''} need your attention`);
+    // On a phone the rail is the whole screen: opening it by itself hid the
+    // board behind a panel on every load with a blocked card. The chip is enough.
+    if (typing || phoneWidth()) announce(`${count} item${count > 1 ? 's' : ''} need your attention`);
     else setRail(true);
   }
   if (count === 0) attnDismissed = false;
@@ -573,7 +633,15 @@ function toggleRail() {
   if (railOn()) { setRail(false); attnDismissed = true; }
   else { attnDismissed = false; setRail(true); }
 }
-$('#attnChip').addEventListener('click', () => { showTab('board'); toggleRail(); });
+// The chip says something needs you, so it always shows the list. It used to
+// toggle, and on a wide screen (rail open by default) the first click hid it.
+$('#attnChip').addEventListener('click', () => {
+  showTab('board');
+  attnDismissed = false;
+  setRail(true);
+  const first = $('#railList').querySelector('button');
+  if (first) first.focus();
+});
 $('#railToggle').addEventListener('click', toggleRail);
 $('#railHide').addEventListener('click', () => { setRail(false); attnDismissed = true; });
 $('#railAll').addEventListener('click', openAttn);

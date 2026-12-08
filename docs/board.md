@@ -14,7 +14,8 @@ Columns: **Backlog → Queued → Running → Review → Done**
 - If the server restarts mid-run, orphaned "running" cards are recovered into Review.
 - **⚙ Settings** (toolbar): default working directory, repos directory, ntfy
   topic, macOS notification toggle, and Done-column archiving (see below).
-- **☀ / ☾** toggles the day/night dojo. Night is the default.
+- **☀ / ☾** toggles the day/night dojo. Until you pick one, the board follows
+  your OS setting.
 - The toolbar shows live **system status**: green dots when the `claude` CLI and
   `gh` auth are healthy, red with a plain-English warning when they're not.
 - The **⛽ usage chip** shows output tokens burned in the rolling 5-hour limit
@@ -23,13 +24,28 @@ Columns: **Backlog → Queued → Running → Review → Done**
   into a % meter (amber ≥70%, red ≥90%); the full in/out/cache/per-model
   breakdown lives in ⚙ Settings.
 - The drawer shows **The work** — the card's prompt, editable in place — and
-  running cards report live output tokens and **session context usage** (ctx %).
+  running cards report live output tokens and **session context usage**
+  (`context N% full` in the drawer).
 - Cards with a PR get **⇉ Merge PR / Close PR** buttons in the drawer — merging
-  happens via `gh` and stamps the card Done on the spot.
+  happens via `gh` and stamps the card Done on the spot. If checks are failing,
+  the confirm names them and the button reads **Merge anyway**.
+- The drawer has one main button, and it is the next step for the card:
+  **▶ Run** before a card has run, **⇉ Merge PR** on a reviewed card whose checks
+  are green, **✓ Done** on a reviewed card with no PR. On a finished card Run is
+  **↻ Run again**, because it clears the result.
+- A finished card shows **The report**, the agent's closing message, above the
+  log. The log itself ends with the PR and cleanup lines that came after it.
+- A card that stopped on a refused command says so at the top of the drawer,
+  with the command. **Continue without it** resumes the same session and tells
+  the agent to finish without that command, with the permission mode unchanged.
+  **⚡ Bypass & re-run** is still there, second. The **◆ need you** chip and the
+  Sensei rail list the same card with the same choices.
+- A filter that matches nothing says so and offers **Clear filter**.
 
-## Built-in terminal (⌘J)
+## Built-in terminal (⌘J, or Ctrl+` off a Mac)
 
-**▸\_ Terminal** in the toolbar (or ⌘J, or `t` in the command palette) opens a real
+**▸\_ Terminal** in the toolbar (or ⌘J on a Mac, Ctrl+` on Windows and Linux, or `t`
+in the command palette) opens a real
 shell at the bottom of the board — your `$SHELL` started as a login+interactive
 shell, so `~/.zshrc` and `~/.zprofile` load exactly as they do in your own terminal:
 prompt, aliases, plugins, colours. It is a genuine pty, so job control and
@@ -53,7 +69,7 @@ No native module is involved: the pty comes from Python's standard library
 `git pull && npm i`. It needs `python3` — stock on macOS with the Xcode command
 line tools.
 
-⚠ It is a shell on your Mac behind the same token as the rest of the board. That is
+⚠ It is a shell on your computer behind the same token as the rest of the board. That is
 not a new trust boundary (anyone with the token can already run a card at
 `bypassPermissions`), but it is a much more direct one — turn it off in
 **⚙ Settings → System → built-in terminal** if you'd rather not have it. Turning it
