@@ -137,6 +137,30 @@ test('a failing pre-push hook is not skipped; the agent\'s already-pushed PR sti
   assert.equal(task.prUrl, 'https://github.com/o/r/pull/8');
 });
 
+// 2026-11-28: a musimo pre-push hook ran `uv` first. The log kept the first 500
+// characters, all of it "Resolved 65 packages", and cut the reason off.
+test('a noisy pre-push hook: the log keeps the end of the output, where the reason is', async () => {
+  const { repo, wt, task } = fixture();
+  git(wt, 'push', '-q', 'origin', 'feature/agent-work');
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'three\n');
+  git(wt, 'commit', '-qam', 'later commit');
+  hook(repo, 'pre-push', 'i=0; while [ $i -lt 60 ]; do echo "Resolved 65 packages in 0.67ms" >&2; i=$((i+1)); done; echo "pre-push: typecheck failed" >&2; exit 1');
+
+  const log = await openPr(task);
+
+  const err = log.find((e) => e.kind === 'error' && /push failed/.test(e.text));
+  assert.ok(err, 'push failure is logged as an error');
+  assert.match(err.text, /pre-push: typecheck failed/, 'the reason at the end survives the cut');
+  assert.match(err.text, /push failed: \.\.\./, 'the cut is marked');
+});
+
+test('failureTail: short text is untouched, long text keeps its end', () => {
+  assert.equal(prflow.failureTail({ ok: false, out: '', err: 'fatal: boom' }), 'fatal: boom');
+  const long = prflow.failureTail({ ok: false, out: '', err: `${'noise '.repeat(200)}the reason` }, 40);
+  assert.equal(long.length, 43);
+  assert.ok(long.startsWith('...') && long.endsWith('the reason'));
+});
+
 test('failureText: git\'s stdout reason beats execFile\'s "Command failed" echo', () => {
   const t = prflow.failureText({ ok: false, out: 'nothing added to commit but untracked files present', err: 'Command failed: git commit -m x' });
   assert.equal(t, 'nothing added to commit but untracked files present');

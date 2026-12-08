@@ -111,6 +111,11 @@ Repeat field to turn scheduling off.
   600000 ms timeout. Nothing is left running in the background, since the
   session ends when the turn does. A command that can't finish in 10 minutes
   is not run and is reported instead.
+- **Servers you start** (worktree cards only): stop a dev server the ordinary
+  way, or leave it and say so, because the board stops whatever is still
+  running in the worktree when the run ends. Agents are told not to look
+  processes up by name, port or command line to kill them: the card's
+  permission mode refuses that and the card ends blocked.
 - **Published files**: a worktree card with `publishes` is told which file(s) it
   must write and that the board publishes them as contracts when it finishes.
 - **No python on Windows**: on Windows, the board checks once (`where.exe`,

@@ -55,6 +55,66 @@ test('a leftover folder that still holds .git is never deleted', async () => {
   assert.ok(r.problems.some((p) => /still holds a \.git entry/.test(p)));
 });
 
+// --- git worktree remove fails (Windows: "Filename too long") ---------------
+// Six merged carzilly cards kept their folders on 2026-12-04. git had already
+// dropped the worktree from its list, then gave up on a long node_modules path.
+
+const TOO_LONG = `error: failed to delete '${WT}': Filename too long`;
+
+function failingRemove(h, { listedAfter }) {
+  const calls = [];
+  let lookups = 0;
+  h.deps.run = async (cmd, args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'worktree' && args[1] === 'remove') return { ok: false, out: '', err: TOO_LONG };
+    if (args[0] === 'rev-parse') return { ok: true, out: 'deadbeef', err: '' };
+    return { ok: true, out: '', err: '' };
+  };
+  // First lookup finds the worktree; the one after the failed remove decides.
+  h.deps.findWorktree = async () => (lookups++ === 0 || listedAfter ? { path: WT, branch: 'feature/a' } : null);
+  return calls;
+}
+
+test('a failed remove that git has let go of: the board deletes the folder and the branches', async () => {
+  const h = harness();
+  const calls = failingRemove(h, { listedAfter: false });
+  // git left its .git file behind; that must not stop the delete here.
+  const present = new Set([WT, path.join(WT, '.git')]);
+  let removed = null;
+  h.deps.exists = (p) => present.has(p);
+  h.deps.rm = (p) => { removed = p; present.clear(); };
+  const r = await cleanupMergedCard(task, 'main', h.deps);
+  assert.equal(removed, WT);
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.removed.includes(`worktree ${WT}`));
+  assert.ok(r.notes.some((n) => /Filename too long.*the board deleted it/.test(n)));
+  assert.ok(calls.includes('branch -D feature/a'));
+  assert.ok(calls.includes('push origin --delete feature/a'));
+});
+
+test('a failed remove that git still lists: nothing is deleted', async () => {
+  const h = harness();
+  const calls = failingRemove(h, { listedAfter: true });
+  let rmCalled = false;
+  h.deps.exists = (p) => p === WT;
+  h.deps.rm = () => { rmCalled = true; };
+  const r = await cleanupMergedCard(task, 'main', h.deps);
+  assert.equal(rmCalled, false);
+  assert.ok(r.problems.some((p) => /git worktree remove failed: .*Filename too long/.test(p)));
+  assert.ok(!calls.includes('branch -D feature/a'));
+});
+
+test('a failed remove whose folder will not delete either is reported with git\'s reason', async () => {
+  const h = harness();
+  failingRemove(h, { listedAfter: false });
+  h.deps.exists = (p) => p === WT;
+  h.deps.rm = () => { throw new Error('EPERM: operation not permitted'); };
+  const r = await cleanupMergedCard(task, 'main', h.deps);
+  assert.ok(r.problems.some((p) => /could not be deleted: EPERM/.test(p)));
+  assert.ok(r.problems.some((p) => /git worktree remove failed: .*Filename too long/.test(p)));
+  assert.ok(!r.removed.includes(`worktree ${WT}`));
+});
+
 // --- end-of-run reap: dev servers an agent left running ---------------------
 
 test('reapRun: kills what runs in the worktree, names it, spares the board', async () => {
