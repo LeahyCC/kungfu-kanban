@@ -7,6 +7,7 @@
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const { once } = require('node:events');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -84,7 +85,11 @@ describe('reading pass (real browser)', () => {
   });
   after(async () => {
     await browser.close();
+    // The server saves its state on the way out. Deleting the folder before it
+    // has exited fails with ENOTEMPTY on a slow runner.
+    const exited = child.exitCode === null && !child.signalCode ? once(child, 'exit') : null;
     child.kill();
+    await exited;
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
