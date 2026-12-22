@@ -14,7 +14,7 @@
  *   slim); a server without that endpoint 404s and we fall back to state. */
 
 import { state, RUNNING_LIKE, COLUMNS, CTX_WINDOW } from './state.js';
-import { $, esc, relTime, fmtTok, fmtClock, nearBottom } from './util.js';
+import { $, esc, relTime, fmtTok, fmtClock, nearBottom, fillSelect, fillModelSelect, modelName } from './util.js';
 import { api, confirmDlg, alertDlg, withBusy, toast } from './api.js';
 import { depsUnmet, isPrUnshipped, usesUnmet, useLabel } from './deps.js';
 import { staleEntries, staleTitle, mergeBlock, blockReason } from './stale.js';
@@ -318,13 +318,8 @@ export function renderDrawerMeta(t) {
     wrap.className = 'drawer-pick';
     wrap.append(label + ' ');
     const sel = document.createElement('select');
-    for (const o of opts) {
-      const op = document.createElement('option');
-      op.value = o;
-      op.textContent = o;
-      sel.appendChild(op);
-    }
-    sel.value = value || 'default';
+    if (field === 'model') fillModelSelect(sel, opts, value || 'default', state.tasks);
+    else fillSelect(sel, opts, value || 'default');
     sel.disabled = !canEdit;
     sel.addEventListener('change', () => {
       if (sel.disabled) return;
@@ -375,7 +370,8 @@ export function renderDrawerMeta(t) {
       title: `How full the agent's context window got: ${fmtTok(t.ctxTokens)} of about ${fmtTok(CTX_WINDOW)}`,
     });
   }
-  if (t.modelUsed && t.model !== 'default' && !t.modelUsed.includes(t.model)) bits.unshift(`ran on: ${t.modelUsed}`);
+  // Always, not only after a fallback: "opus" does not say which opus.
+  if (t.modelUsed) bits.unshift({ text: `ran on: ${modelName(t.modelUsed)}`, title: t.modelUsed });
   if (t.skills && t.skills.length) bits.push(`skills: ${t.skills.join(', ')}`);
   // Every version this card published, not just the newest per name.
   for (const p of t.published || []) bits.push({ text: `published: ${p.name} v${p.version}`, title: `sha256 ${p.sha256}` });

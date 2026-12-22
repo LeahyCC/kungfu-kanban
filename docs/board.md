@@ -18,6 +18,13 @@ Columns: **Backlog → Queued → Running → Review → Done**
   your OS setting.
 - The toolbar shows live **system status**: green dots when the `claude` CLI and
   `gh` auth are healthy, red with a plain-English warning when they're not.
+- **Which model is this?** Cards show the exact version once they start
+  (`OPUS 5.6`), and the drawer's **ran on** chip has the full id. `opus` means
+  whatever the installed Claude Code says it means, so new models arrive by
+  updating Claude Code. When one is out and your install is too old for it, the
+  update button turns amber and names it. The board learns this from Claude
+  Code's public changelog on GitHub, about once an hour, and sends nothing
+  about you or your cards.
 - The **⛽ usage chip** shows output tokens burned in the rolling 5-hour limit
   window across ALL Claude Code activity on the machine (board + terminal),
   computed from the local session logs. Set a budget in ⚙ Settings to turn it

@@ -723,7 +723,11 @@ app.get('/api/health', async (req, res) => {
     check('claude', ['--version']),
     check('gh', ['auth', 'status']),
   ]);
-  healthCache = { at: Date.now(), data: { claude, gh } };
+  // Test servers stay off the network; the browser spec stubs this field.
+  const cliUpdate = claude.ok && !process.env.KFK_TEST
+    ? await require('./lib/cliupdate').check(claude.out)
+    : null;
+  healthCache = { at: Date.now(), data: { claude, gh, cliUpdate } };
   res.json(healthCache.data);
 });
 

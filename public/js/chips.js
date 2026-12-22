@@ -1,7 +1,7 @@
 /* Status chips and their timers: subscription cooldown + model-block, theme
  * toggle, offline awareness, the 5-hour usage chip, and system health. */
 
-import { $, esc, fmtTok, fmtMs } from './util.js';
+import { $, esc, fmtTok, fmtMs, modelName } from './util.js';
 import { api, confirmDlg, alertDlg } from './api.js';
 import { loadTasks } from './board.js';
 
@@ -201,8 +201,17 @@ export async function renderHealth() {
   const [h, v] = await Promise.all([api('/api/health'), api('/api/version')]);
   if (!h.claude) return; // auth redirect etc.
   const dot = (ok) => `<span class="sys-dot ${ok ? 'ok' : 'bad'}">●</span>`;
+  // Loud only when the update brings a model: Claude Code ships almost daily,
+  // and a warning that is always on stops being read.
+  const cu = h.cliUpdate || {};
+  const fresh = (cu.newModels || []).map((id) => modelName(id).replace(/^./, (c) => c.toUpperCase())).join(', ');
+  const upTitle = fresh
+    ? `Cards still run on older models. ${fresh} needs a newer Claude Code than the one installed (${cu.latest} is out). Click to update it.`
+    : cu.behind
+      ? `Claude Code ${cu.latest} is out. Click to update it (runs claude update).`
+      : 'Update the Claude Code CLI in place (runs claude update)';
   const upBtn = h.claude.ok
-    ? ' <button id="updateClaudeBtn" class="ghost mini" title="Update the Claude Code CLI in place (runs claude update)">↑ update</button>'
+    ? ` <button id="updateClaudeBtn" class="ghost mini${fresh ? ' warn' : ''}" title="${esc(upTitle)}">↑ ${fresh ? `get ${esc(fresh)}` : 'update'}</button>`
     : '';
   // "2.1.212 (Claude Code)" → "claude 2.1.212" — the parenthetical is noise here
   const claudeVer = `claude ${esc((h.claude.out || '').replace(/\s*\(.*\)$/, '') || '?')}`;
@@ -250,9 +259,16 @@ export async function renderHealth() {
     ub.disabled = true;
     ub.textContent = '↑ updating…';
     const r = await api('/api/system/update-claude', { method: 'POST', quiet: true });
-    await alertDlg(r.ok ? (r.output || 'Updated.') : `Update failed: ${r.error || 'unknown error'}`);
-    renderHealth();
+    const after = r.ok ? await renderHealth() : null;
+    // Homebrew's plain claude-code cask trails by days, so an update can
+    // succeed and still leave the new model out of reach. Say so.
+    const short = after && after.cliUpdate && after.cliUpdate.newModels.length
+      ? '\n\nThis version is still too old for the new models. On Homebrew, the claude-code@latest cask gets releases sooner than claude-code.'
+      : '';
+    await alertDlg(r.ok ? (r.output || 'Updated.') + short : `Update failed: ${r.error || 'unknown error'}`);
+    if (!r.ok) renderHealth();
   });
+  return h;
 }
 // the tooltip promises "checked every few minutes" — keep that promise
 // (visible tabs only; the visibilitychange handler above catches the return)
