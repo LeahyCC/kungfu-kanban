@@ -77,6 +77,52 @@ export function fillSelect(sel, opts, value) {
   sel.value = value || opts[0] || '';
 }
 
+// ---------- model names ----------
+// "claude-opus-5-5" -> "opus 5.5", "claude-haiku-4-5-20251001" -> "haiku 4.5",
+// "claude-opus-5[1m]" -> "opus 5". An alias or an id in another shape comes
+// back as it is: showing the raw id beats guessing a version. The lookahead
+// keeps a date stamp ("claude-sonnet-4-20250514") from reading as a minor.
+export function modelName(id) {
+  const m = /(fable|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/i.exec(id || '');
+  if (!m) return String(id || '');
+  return `${m[1].toLowerCase()} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+}
+
+// Statuses where modelUsed describes the work on the card. In Backlog and
+// Queued it is left over from an earlier run, and the next one may differ.
+const RAN = new Set(['running', 'stopping', 'review', 'done']);
+
+// What a card should say about its model: the version that did the work once
+// there is one, else what the card asks for.
+export function cardModel(t) {
+  return modelName((RAN.has(t.status) && t.modelUsed) || t.model || 'default');
+}
+
+// The CLI, not the board, decides what "opus" means, so the honest preview is
+// what it meant on the newest run that asked for it by that name. Runs that
+// fell back to another model down the ladder don't count.
+export function lastRanAs(alias, tasks) {
+  let best = null;
+  for (const t of tasks || []) {
+    if (t.model !== alias || !t.modelUsed) continue;
+    if (alias !== 'default' && !t.modelUsed.includes(alias)) continue;
+    if (!best || String(t.startedAt || '') > String(best.startedAt || '')) best = t;
+  }
+  return best ? best.modelUsed : null;
+}
+
+// fillSelect for models. Two differences: an alias shows the version it last
+// ran as, and a card pinned to a full id keeps that id as an option. Without
+// it the select went blank and saving the form reset the card to default.
+export function fillModelSelect(sel, opts, value, tasks) {
+  const all = value && !opts.includes(value) ? [...opts, value] : opts;
+  fillSelect(sel, all, value);
+  for (const o of sel.options) {
+    const ran = lastRanAs(o.value, tasks);
+    if (ran && o.value !== ran && o.value !== 'default') o.textContent = `${o.value} (last ran ${modelName(ran).split(' ').pop()})`;
+  }
+}
+
 // palette matcher: 3 prefix > 2 substring > 1 in-order subsequence > 0 miss.
 // q and text must already be lowercase.
 export function fuzzyScore(q, text) {

@@ -2,7 +2,7 @@
  * data/archive.jsonl. Fetched fresh on every tab open (the archive only
  * changes via the daily sweep, so no SSE wiring). */
 
-import { $, esc, fmtTok, fmtLogTs, debounce } from './util.js';
+import { $, esc, fmtTok, fmtLogTs, debounce, cardModel } from './util.js';
 import { api } from './api.js';
 import { mdToHtml } from './markdown.js';
 
@@ -31,13 +31,13 @@ function renderStats(s) {
 function renderRows() {
   const q = ($('#archiveSearch').value || '').trim().toLowerCase();
   const rows = items
-    .filter((t) => !q || [t.title, t.cwd, t.model, t.group].filter(Boolean).join(' ').toLowerCase().includes(q))
+    .filter((t) => !q || [t.title, t.cwd, t.model, cardModel(t), t.group].filter(Boolean).join(' ').toLowerCase().includes(q))
     .map((t) => {
       const ts = t.finishedAt || t.createdAt;
       const when = ts ? `<time datetime="${esc(new Date(ts).toISOString())}" title="${esc(new Date(ts).toLocaleString())}">${esc(fmtLogTs(ts))}</time>` : '';
       return `<details class="archive-row" data-id="${esc(t.id)}">
       <summary><span class="a-title">${esc(t.title)}</span>
-        <span class="a-meta">${esc(t.cwd ? t.cwd.split('/').pop() : '')} · ${esc(t.model || '')} · ${fmtTok(t.stats && t.stats.outputTokens)} tok · ${when}${
+        <span class="a-meta">${esc(t.cwd ? t.cwd.split('/').pop() : '')} · ${esc(cardModel(t))} · ${fmtTok(t.stats && t.stats.outputTokens)} tok · ${when}${
           t.prUrl ? ` <a class="pr-link" href="${esc(t.prUrl)}" target="_blank" rel="noopener">PR ↗</a>` : ''}</span>
       </summary><div class="a-body">loading…</div></details>`;
     });

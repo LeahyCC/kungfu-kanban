@@ -7,7 +7,7 @@
 | Title               | —                            | shown on the card, PR title, notification text                                                            |
 | Prompt              | the `claude -p` prompt       | what the agent should do                                                                                  |
 | Working directory   | process `cwd`                | repo dropdown (scans the ⚙ Settings repos directory for git repos) or any path                            |
-| Model               | `--model`                    | default / fable / opus / sonnet / haiku                                                                   |
+| Model               | `--model`                    | default / fable / opus / sonnet / haiku. Each means the newest version your Claude Code knows             |
 | Effort              | `--effort`                   | default / low / medium / high / xhigh / max                                                               |
 | Permissions         | `--permission-mode`          | `acceptEdits` (default), `auto`, `plan`, `dontAsk`, `bypassPermissions`. Coding cards want `auto`, see [Permissions](#permissions) |
 | Agent               | `--agent`                    | your custom agents from `~/.claude/agents/*.md`                                                           |

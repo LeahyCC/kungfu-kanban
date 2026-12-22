@@ -3,7 +3,7 @@
  * "Ask Sensei" → showTab, both → openDrawer). */
 
 import { state } from './state.js';
-import { $, nearBottom, fmtLogTs, fillSelect, announce } from './util.js';
+import { $, nearBottom, fmtLogTs, fillSelect, fillModelSelect, announce } from './util.js';
 import { api, confirmDlg, withBusy, toast } from './api.js';
 import { openDrawer, bypassAndRerun, continueWithout } from './drawer.js';
 import { loadTasks } from './board.js';
@@ -120,7 +120,7 @@ export function renderManager() {
   const f = $('#mgrForm');
   if (!mgrFormDirty) {
     f.enabled.checked = !!c.enabled;
-    fillSelect(f.model, state.config.models, c.model);
+    fillModelSelect(f.model, state.config.models, c.model, state.tasks);
     fillSelect(f.effort, state.config.efforts, c.effort);
     f.autonomy.value = c.autonomy;
     f.stylePrompt.value = c.stylePrompt || '';

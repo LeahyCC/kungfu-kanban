@@ -12,7 +12,7 @@
  * (withBusy) button stays disabled across renders. */
 
 import { state, COLUMNS, RUNNING_LIKE, CTX_WINDOW, optimistic, latestPublished } from './state.js';
-import { $, esc, relTime, fmtTok, scheduleLabel } from './util.js';
+import { $, esc, relTime, fmtTok, scheduleLabel, cardModel } from './util.js';
 import { api, toast, confirmDlg, withBusy } from './api.js';
 import { isPrUnshipped, depPass, useLabel } from './deps.js';
 import { staleEntries, staleTitle } from './stale.js';
@@ -61,7 +61,7 @@ function repoOf(t) {
 }
 
 function specOf(t, isRunning) {
-  const bits = [String(t.model || 'default').toUpperCase()];
+  const bits = [cardModel(t).toUpperCase()];
   if (t.effort && t.effort !== 'default') bits.push(String(t.effort).toUpperCase());
   if (t.worktree) bits.push('WORKTREE');
   if (t.openPr) bits.push('PR');
@@ -118,7 +118,7 @@ const tabFocus = new Map(); // colKey → id of the roving-tabindex card
 const stampedSeals = new Set();
 
 // Rendered-own-fields subset for the no-v fallback revision compare.
-const OWN_FIELDS = ['status', 'title', 'priority', 'createdBy', 'model', 'effort', 'agent',
+const OWN_FIELDS = ['status', 'title', 'priority', 'createdBy', 'model', 'modelUsed', 'effort', 'agent',
   'worktree', 'issueNumber', 'deps', 'depsUnresolved', 'prUrl', 'prChecks', 'error', 'liveOut',
   'ctxTokens', 'stats', 'schedule', 'skillsAuto', 'skills', 'createdAt', 'updatedAt', 'group',
   'permissionBlocked', 'openPr', 'mcp', 'prMergedAt', 'prClosedNoted', 'prBaseBranch', 'published'];

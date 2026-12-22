@@ -2,7 +2,7 @@
  * chip pickers and the open/close/dirty-snapshot idiom. */
 
 import { state } from './state.js';
-import { $, esc, scheduleToInput, fillSelect } from './util.js';
+import { $, esc, scheduleToInput, fillSelect, fillModelSelect } from './util.js';
 import { renderLookPane } from './appearance.js';
 import { api, confirmDlg, withBusy } from './api.js';
 import { loadTasks } from './board.js';
@@ -67,7 +67,7 @@ export function openModal(task) {
   rs.value = (state.config.repos || []).some((r) => r.path === f.cwd.value) ? f.cwd.value : '';
   rs.onchange = () => { if (rs.value) f.cwd.value = rs.value; };
   f.cwd.oninput = () => { rs.value = (state.config.repos || []).some((r) => r.path === f.cwd.value) ? f.cwd.value : ''; };
-  fillSelect(f.model, state.config.models, task ? task.model : 'default');
+  fillModelSelect(f.model, state.config.models, task ? task.model : 'default', state.tasks);
   fillSelect(f.effort, state.config.efforts, task ? task.effort : 'default');
   // 'default' is no longer a mystery: show what it resolves to at launch
   const s = state.config.settings;
@@ -441,7 +441,7 @@ export async function openSettings() {
   const f = $('#settingsForm');
   f.defaultCwd.value = state.config.settings.defaultCwd || '';
   fillSelect(f.defaultPermissionMode, state.config.permissionModes, state.config.settings.defaultPermissionMode || 'acceptEdits');
-  fillSelect(f.defaultModel, state.config.models, state.config.settings.defaultModel || 'default');
+  fillModelSelect(f.defaultModel, state.config.models, state.config.settings.defaultModel || 'default', state.tasks);
   fillSelect(f.defaultEffort, state.config.efforts, state.config.settings.defaultEffort || 'default');
   f.defaultModel.options[0].text = 'default (CLI picks)';
   f.defaultEffort.options[0].text = 'default (CLI picks)';

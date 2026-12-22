@@ -9,7 +9,7 @@
  * global, so a second copy (the old empty-board mount) would shadow this one. */
 
 import { state } from './state.js';
-import { $, fillSelect } from './util.js';
+import { $, fillSelect, fillModelSelect } from './util.js';
 import { api, toast, withBusy } from './api.js';
 
 const KEY = 'kk-composer'; // last-used settings, so the box remembers you
@@ -119,7 +119,7 @@ function mountComposer() {
   }
   if (prefs.cwd && [...repoSel.options].some((o) => o.value === prefs.cwd)) repoSel.value = prefs.cwd;
 
-  fillSelect($('#cmpModel'), cfg.models || ['default'], prefs.model || 'default');
+  fillModelSelect($('#cmpModel'), cfg.models || ['default'], prefs.model || 'default', state.tasks);
   fillSelect($('#cmpEffort'), cfg.efforts || ['default'], prefs.effort || 'default');
   // The board's default permission mode wins over the sticky per-browser pref:
   // a remembered acceptEdits used to silently downgrade every hand-made card,

@@ -5,6 +5,19 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.37.0] - 2026-12-22
+
+Cards asked for "opus" and the board said OPUS, so nobody noticed they were running on 5.5 after 5.6 came out. The board now shows the version, and says when Claude Code is too old for a new model.
+
+### Added
+- Cards show the exact model once they start: `OPUS 5.5`, not `OPUS`. A finished card keeps the version that did the work, even if its model is changed afterwards. The drawer always has a **ran on** chip, with the full model id in its tooltip.
+- Model pickers show what each name last ran as: `opus (last ran 5.5)`.
+- When a new Claude model is out and the installed Claude Code is too old for it, the header's update button turns amber and names it: **get Opus 5.6, Sonnet 5.6**. An ordinary Claude Code release stays quiet. The board reads Claude Code's public changelog about once an hour for this.
+- If an update succeeds but is still too old for the new model, the board says so. Homebrew's `claude-code` cask trails `claude-code@latest`.
+
+### Fixed
+- A card pinned to a full model id, like `claude-opus-5-6`, showed an empty model picker, and saving its edit form reset it to the default model.
+
 ## [1.36.0] - 2026-12-07
 
 A reading pass. An audit walked five everyday tasks on a desktop and a phone and found sixteen places where the board hid, cut off or mislabelled what you needed (#201).
