@@ -7,7 +7,7 @@ compares your clone against `origin/main` and offers a one-click update.
 
 ## [1.37.0] - 2026-12-22
 
-Cards asked for "opus" and the board said OPUS, so nobody noticed they were running on 5.5 after 5.6 came out. The board now shows the version, and says when Claude Code is too old for a new model.
+Cards asked for "opus" and the board said OPUS, so nobody noticed they were running on 5.5 after 5.6 came out. The board now shows the version, and says when Claude Code is too old for a new model (#203).
 
 ### Added
 - Cards show the exact model once they start: `OPUS 5.5`, not `OPUS`. A finished card keeps the version that did the work, even if its model is changed afterwards. The drawer always has a **ran on** chip, with the full model id in its tooltip.
