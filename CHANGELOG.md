@@ -5,6 +5,11 @@ All notable changes to Kungfu Kanban. Format follows
 minor bumps for features, patch bumps for fixes. The board's status line
 compares your clone against `origin/main` and offers a one-click update.
 
+## [1.37.1] - 2026-12-29
+
+### Fixed
+- The **update available** button works on Windows again. It pulled the new code, then failed with "npm ci failed" and never restarted, because Windows could not start `npm` the way the board called it. If you hit this, run `npm ci` in the clone once and restart the board (#205).
+
 ## [1.37.0] - 2026-12-22
 
 Cards asked for "opus" and the board said OPUS, so nobody noticed they were running on 5.5 after 5.6 came out. The board now shows the version, and says when Claude Code is too old for a new model (#203).
