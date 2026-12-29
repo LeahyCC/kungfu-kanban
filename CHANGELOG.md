@@ -8,7 +8,7 @@ compares your clone against `origin/main` and offers a one-click update.
 ## [1.37.1] - 2026-12-29
 
 ### Fixed
-- The **update available** button works on Windows again. It pulled the new code, then failed with "npm ci failed" and never restarted, because Windows could not start `npm` the way the board called it. If you hit this, run `npm ci` in the clone once and restart the board.
+- The **update available** button works on Windows again. It pulled the new code, then failed with "npm ci failed" and never restarted, because Windows could not start `npm` the way the board called it. If you hit this, run `npm ci` in the clone once and restart the board (#205).
 
 ## [1.37.0] - 2026-12-22
 
