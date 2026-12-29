@@ -231,3 +231,30 @@ test('update: a clean checkout still fast-forwards', async () => {
     assert.equal(git(local, ['status', '--porcelain']).trim(), '');
   });
 });
+
+// Runs the real npm. Every other test here passes runNpm: false, which is how
+// the update button shipped unable to start npm on Windows at all. The one
+// dependency is a folder in the repo, so nothing touches the network.
+test('update: a moved lockfile installs the new dependencies', async () => {
+  await withRepo(async ({ pub, local }) => {
+    fs.mkdirSync(path.join(pub, 'dep'));
+    fs.writeFileSync(path.join(pub, 'dep', 'package.json'), pkg('1.0.0', { name: 'dep' }));
+    const dependencies = { dep: 'file:dep' };
+    const lock = {
+      name: 'kungfu-kanban',
+      version: '1.2.0',
+      lockfileVersion: 3,
+      requires: true,
+      packages: {
+        '': { name: 'kungfu-kanban', version: '1.2.0', dependencies },
+        dep: { version: '1.0.0' },
+        'node_modules/dep': { resolved: 'dep', link: true },
+      },
+    };
+    fs.writeFileSync(path.join(pub, 'package-lock.json'), `${JSON.stringify(lock, null, 2)}\n`);
+    publish(pub, '1.2.0', ORIGIN_LOG, { pkg: { dependencies } });
+    await update({ root: local });
+    assert.equal(headOf(local), headOf(pub));
+    assert.ok(fs.existsSync(path.join(local, 'node_modules', 'dep', 'package.json')));
+  });
+});
